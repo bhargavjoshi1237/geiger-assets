@@ -28,8 +28,9 @@ function ScreenArea() {
   if (!loading && projects.length === 0) return <NoProject />;
   if (loading || !project) return <LoadingArea size={72} label="Loading workspace" />;
 
+  // Keyed by tab too: tabs change without a new page, and some share a screen.
   return (
-    <div key={project.id} className="h-full">
+    <div key={`${project.id}/${tab}`} className="h-full">
       <WorkspaceScreen tab={tab} projectId={project.id} onNavigate={setTab} />
     </div>
   );
