@@ -82,8 +82,9 @@ const EMPTY_DRAFT = {
   password: "",
   expiry: "30d",
   allowDownload: true,
-  allowComments: false,
 };
+
+const KEEP_EXPIRY = "keep";
 
 function expiryToIso(preset) {
   const found = EXPIRY_PRESETS.find((p) => p.value === preset);
@@ -115,6 +116,7 @@ function ShareLinkDialog({ open, onOpenChange, onSubmit, assets, collections, in
 
   const targets = draft.subjectType === "collection" ? collections : assets;
   const editing = Boolean(initial?.id);
+  const hasPassword = editing && initial.hasPassword;
 
   const submit = () => {
     if (!draft.name.trim()) {
@@ -202,7 +204,7 @@ function ShareLinkDialog({ open, onOpenChange, onSubmit, assets, collections, in
                 </SelectTrigger>
                 <SelectContent>
                   <SelectItem value="private">Restricted — anyone with the link</SelectItem>
-                  <SelectItem value="public">Public — discoverable</SelectItem>
+                  <SelectItem value="public">Public — search engines may list it</SelectItem>
                 </SelectContent>
               </Select>
             </Field>
@@ -212,6 +214,7 @@ function ShareLinkDialog({ open, onOpenChange, onSubmit, assets, collections, in
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
+                  {initial?.expiresAt ? <SelectItem value={KEEP_EXPIRY}>{formatDate(initial.expiresAt)} (as it is)</SelectItem> : null}
                   {EXPIRY_PRESETS.map((p) => (
                     <SelectItem key={p.value} value={p.value}>
                       {p.label}
@@ -224,15 +227,26 @@ function ShareLinkDialog({ open, onOpenChange, onSubmit, assets, collections, in
 
           <Field
             label="Password"
-            hint="Optional. Not yet enforced on the public page — treat it as a reminder, not protection."
+            hint={
+              hasPassword
+                ? "A password is set. Leave this empty to keep it, or type a new one."
+                : "Optional. Visitors enter it before they see anything. Keep a copy: it can't be shown again."
+            }
             htmlFor="share-password"
           >
             <Input
               id="share-password"
               value={draft.password}
               onChange={(e) => set("password")(e.target.value)}
-              placeholder="Leave empty for no password"
+              placeholder={hasPassword ? "••••••••" : "Leave empty for no password"}
+              disabled={draft.removePassword}
             />
+            {hasPassword ? (
+              <label className="mt-2 flex items-center justify-between gap-4 text-sm">
+                <span className="text-foreground">Remove the password</span>
+                <Switch checked={Boolean(draft.removePassword)} onCheckedChange={set("removePassword")} />
+              </label>
+            ) : null}
           </Field>
 
           <div className="grid gap-3 rounded-lg border border-border bg-surface-card p-3">
@@ -241,13 +255,6 @@ function ShareLinkDialog({ open, onOpenChange, onSubmit, assets, collections, in
               <Switch
                 checked={draft.allowDownload}
                 onCheckedChange={set("allowDownload")}
-              />
-            </label>
-            <label className="flex items-center justify-between gap-4 text-sm">
-              <span className="text-foreground">Allow comments</span>
-              <Switch
-                checked={draft.allowComments}
-                onCheckedChange={set("allowComments")}
               />
             </label>
           </div>
@@ -352,7 +359,6 @@ export function SharedLinksScreen({ projectId }) {
       password: draft.password,
       expiresAt: expiryToIso(draft.expiry),
       allowDownload: draft.allowDownload,
-      allowComments: draft.allowComments,
       status: "active",
       viewCount: 0,
       downloadCount: 0,
@@ -380,13 +386,16 @@ export function SharedLinksScreen({ projectId }) {
       subjectType: draft.subjectType,
       subjectId: draft.subjectId,
       visibility: draft.visibility,
-      password: draft.password,
-      expiresAt: expiryToIso(draft.expiry),
+      // "As it is" leaves the date alone, so an edit doesn't quietly extend the link.
+      ...(draft.expiry === KEEP_EXPIRY ? {} : { expiresAt: expiryToIso(draft.expiry) }),
       allowDownload: draft.allowDownload,
-      allowComments: draft.allowComments,
     };
+    // An empty box keeps the password that is already set.
+    if (draft.removePassword) patch.password = "";
+    else if (draft.password) patch.password = draft.password;
+    const { password, ...shown } = patch;
     setLinks((prev) =>
-      prev.map((l) => (l.id === id ? { ...l, ...patch, hasPassword: Boolean(draft.password) } : l)),
+      prev.map((l) => (l.id === id ? { ...l, ...shown, hasPassword: password === undefined ? l.hasPassword : Boolean(password) } : l)),
     );
     setEditing(null);
     updateShareLink(id, patch).then((saved) => {
@@ -430,13 +439,6 @@ export function SharedLinksScreen({ projectId }) {
   };
 
   const openEdit = (link) => {
-    const preset =
-      EXPIRY_PRESETS.find((p) => {
-        if (!link.expiresAt) return p.value === "never";
-        if (!p.days) return false;
-        const target = Date.now() + p.days * 86400000;
-        return Math.abs(new Date(link.expiresAt).getTime() - target) < 86400000;
-      })?.value || (link.expiresAt ? "30d" : "never");
     setEditing({
       id: link.id,
       name: link.name,
@@ -444,9 +446,10 @@ export function SharedLinksScreen({ projectId }) {
       subjectId: link.subjectId || "",
       visibility: link.visibility,
       password: "",
-      expiry: preset,
+      hasPassword: link.hasPassword,
+      expiresAt: link.expiresAt,
+      expiry: link.expiresAt ? KEEP_EXPIRY : "never",
       allowDownload: link.allowDownload,
-      allowComments: link.allowComments,
     });
     setDialogOpen(true);
   };

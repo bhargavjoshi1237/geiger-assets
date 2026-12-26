@@ -8,7 +8,6 @@
 
 import React, { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { toast } from "sonner";
 import {
   ArrowLeft,
   BadgeCheck,
@@ -157,7 +156,6 @@ export function OrderReceipt({
   justPaid,
 }) {
   const router = useRouter();
-  const [paying, setPaying] = useState(false);
   const [polls, setPolls] = useState(0);
   const currency = order.currency;
   const assetById = new Map(assets.map((a) => [a.id, a]));
@@ -178,29 +176,6 @@ export function OrderReceipt({
     }, POLL_MS);
     return () => window.clearTimeout(id);
   }, [confirming, polls, router]);
-
-  // Test orders now pay at checkout; this only finishes older pending ones.
-  const payTest = async () => {
-    setPaying(true);
-    try {
-      const res = await fetch(`${BASE}/g/${encodeURIComponent(slug)}/order/${order.id}/pay`, {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ token: order.accessToken }),
-      });
-      const body = await res.json().catch(() => ({}));
-      if (!res.ok) {
-        toast.error(body.error || "Couldn't complete the test payment.");
-        setPaying(false);
-        return;
-      }
-      toast.success("Payment approved.");
-      router.refresh();
-    } catch {
-      toast.error("Couldn't reach the store.");
-    }
-    setPaying(false);
-  };
 
   const shipped = items.filter((i) => isShippedKind(i.kind));
   const pendingShipments = shipped.filter((i) => i.status === "pending");
@@ -334,12 +309,8 @@ export function OrderReceipt({
                   : "Your files unlock here the moment the payment clears. No need to refresh."}
               </Panel>
             ) : pending && order.provider === "test" ? (
-              <Panel icon={CreditCard} tone="warning" title="Finish your test payment">
-                <p>This store isn&apos;t taking real payments yet, so nothing is charged.</p>
-                <Button className="mt-3 bg-primary text-primary-foreground hover:bg-primary/90" disabled={paying} onClick={payTest}>
-                  {paying ? <Loader2 className="h-4 w-4 animate-spin" /> : <CheckCircle2 className="h-4 w-4" />}
-                  Pay {formatPrice(order.totalCents, currency)} (test)
-                </Button>
+              <Panel icon={CreditCard} tone="warning" title="This order wasn't paid">
+                {storeName} wasn&apos;t taking payments when it was placed, so nothing was charged and no files were released.
               </Panel>
             ) : pending ? (
               <Panel icon={FileText} tone="warning" title="Pay by invoice">

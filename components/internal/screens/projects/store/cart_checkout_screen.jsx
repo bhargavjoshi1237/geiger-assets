@@ -95,17 +95,16 @@ export function CartCheckoutScreen({ projectId }) {
   const orderWorkflows = useMemo(() => workflows.filter((w) => COMMERCE_TRIGGERS.has(w.trigger)), [workflows]);
 
   const { payments, checkout, taxes, fulfillment, invoices } = settings;
-  const mode = payments.mode;
-  const live =
-    mode === "manual" ? "manual" : mode === "test" ? "test" : status?.stripeConfigured ? "stripe" : mode === "stripe" ? "stripe" : "test";
-  const stripeWanted = mode === "auto" || mode === "stripe";
+  const stripeWanted = payments.mode !== "manual";
+  const mode = stripeWanted ? "auto" : "manual";
+  const live = stripeWanted ? (status && (status.stripeConfigured ? "stripe" : "unavailable")) : "manual";
   const activeWorkflows = orderWorkflows.filter((w) => w.status === "Active").length;
 
   const stats = [
     {
       label: "Payments",
       value: PROVIDER_META[live]?.label || "—",
-      footer: live === "stripe" ? (status?.stripeTestKey ? "Stripe test key" : "Live charges") : live === "test" ? "No real payments" : "Buyers pay by invoice",
+      footer: live === "stripe" ? (status.stripeTestKey ? "Stripe test key" : "Live charges") : live === "manual" ? "Buyers pay by invoice" : live ? "Buyers can't pay yet" : "Checking",
     },
     {
       label: "Checkout fields",
@@ -139,12 +138,12 @@ export function CartCheckoutScreen({ projectId }) {
           <SectionCard
             title="Payments"
             description="Where buyers pay. Changes apply to the next checkout."
-            action={<StatusPill status={live} map={PROVIDER_META} className="text-[10px]" />}
+            action={live ? <StatusPill status={live} map={PROVIDER_META} className="text-[10px]" /> : null}
           >
             <SettingsList>
               <SelectSettingRow
                 title="Payment method"
-                description="Automatic uses Stripe once its keys are set, and the test checkout until then."
+                description="Card payments start once Stripe is set up. Until then, buyers see that payments aren't available."
                 value={mode}
                 options={PAYMENT_MODE_OPTIONS}
                 onSave={(next) => patch("payments", { mode: next })}
@@ -172,7 +171,7 @@ export function CartCheckoutScreen({ projectId }) {
                     <StatusLine ok={status.stripeConfigured}>
                       {status.stripeConfigured
                         ? `Stripe key is set${status.stripeTestKey ? " (test mode — no real charges)" : " (live)"}.`
-                        : "STRIPE_SECRET_KEY isn't set — checkout runs in test mode."}
+                        : "STRIPE_SECRET_KEY isn't set, so buyers can't pay by card yet."}
                     </StatusLine>
                     <StatusLine ok={status.webhookConfigured}>
                       {status.webhookConfigured

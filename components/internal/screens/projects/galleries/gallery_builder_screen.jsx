@@ -81,6 +81,7 @@ import {
 } from "@/lib/supabase/galleries";
 import { listCollections } from "@/lib/supabase/collections";
 import { getUser } from "@/lib/supabase/user";
+import { galleryShareUrl } from "@/lib/share";
 
 const EMPTY_DRAFT = {
   name: "",
@@ -91,13 +92,6 @@ const EMPTY_DRAFT = {
   layout: "grid",
   visibility: "private",
 };
-
-/** Absolute public URL for a gallery, resolved against the current origin. */
-export function galleryUrl(slug) {
-  if (!slug) return "";
-  const base = typeof window === "undefined" ? "" : window.location.origin;
-  return `${base}/g/${slug}`;
-}
 
 function CreateDialog({ open, onOpenChange, onCreate, collections }) {
   const [draft, setDraft] = useState(EMPTY_DRAFT);
@@ -421,7 +415,7 @@ export function GalleryBuilderScreen({ projectId }) {
   };
 
   const handleCopyLink = async (gallery) => {
-    const url = galleryUrl(gallery.slug);
+    const url = galleryShareUrl(gallery.slug);
     try {
       await navigator.clipboard.writeText(url);
       toast.success("Public link copied.");
@@ -514,7 +508,7 @@ export function GalleryBuilderScreen({ projectId }) {
   };
 
   const handleOpenPublic = (gallery) => {
-    window.open(galleryUrl(gallery.slug), "_blank", "noopener,noreferrer");
+    window.open(galleryShareUrl(gallery.slug), "_blank", "noopener,noreferrer");
   };
 
   const handleDelete = async (gallery) => {

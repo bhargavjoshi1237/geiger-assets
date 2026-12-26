@@ -124,6 +124,7 @@ import {
 import { listAssets } from "@/lib/supabase/assets";
 import { listCollectionAssets } from "@/lib/supabase/collections";
 import { getUser } from "@/lib/supabase/user";
+import { galleryShareUrl } from "@/lib/share";
 import { GallerySellingSection } from "./gallery_selling";
 import { ConfirmDeleteDialog } from "../settings/settings_kit";
 
@@ -279,12 +280,6 @@ function ImageAssetItems({ assets }) {
       </span>
     </SelectItem>
   ));
-}
-
-function publicUrl(slug) {
-  if (!slug) return "";
-  const base = typeof window === "undefined" ? "" : window.location.origin;
-  return `${base}/g/${slug}`;
 }
 
 /**
@@ -721,7 +716,7 @@ export function GalleryDetailScreen({ id, projectId, collections, galleries, onB
 
   const handleCopy = async () => {
     try {
-      await navigator.clipboard.writeText(publicUrl(draft?.slug));
+      await navigator.clipboard.writeText(galleryShareUrl(draft?.slug));
       setCopied(true);
       setTimeout(() => setCopied(false), 1600);
     } catch {
@@ -851,7 +846,7 @@ export function GalleryDetailScreen({ id, projectId, collections, galleries, onB
                 variant="outline"
                 className="border-border bg-transparent text-muted-foreground hover:bg-surface-active hover:text-foreground"
               >
-                <a href={publicUrl(gallery.slug)} target="_blank" rel="noopener noreferrer">
+                <a href={galleryShareUrl(gallery.slug)} target="_blank" rel="noopener noreferrer">
                   <ExternalLink className="h-4 w-4" />
                 </a>
               </Button>
@@ -1789,7 +1784,7 @@ export function GalleryDetailScreen({ id, projectId, collections, galleries, onB
                       <div className="flex items-center gap-2 rounded-lg border border-border bg-surface-card px-3 py-2">
                         <Link2 className="h-3.5 w-3.5 shrink-0 text-text-tertiary" />
                         <span className="min-w-0 flex-1 truncate text-xs text-text-secondary">
-                          {publicUrl(draft.slug)}
+                          {galleryShareUrl(draft.slug)}
                         </span>
                         <Button
                           variant="ghost"

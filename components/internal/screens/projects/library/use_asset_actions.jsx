@@ -17,7 +17,7 @@ import {
 import { EmptyState, Field, LoadingArea } from "@/components/internal/shared/screen_kit";
 import { cn } from "@/lib/utils";
 import { appOrigin } from "@/lib/share";
-import { deliveryHref, filenameFor } from "@/lib/delivery/url";
+import { filenameFor } from "@/lib/delivery/url";
 import { createAsset, getAsset, updateAsset } from "@/lib/supabase/assets";
 import { addAssetToCollection, listCollections } from "@/lib/supabase/collections";
 import { createShareLink, mintToken } from "@/lib/supabase/shares";
@@ -162,21 +162,14 @@ export function useAssetActions({ projectId, assets, setAssets, onDeleted }) {
     window.open(assetFileUrl(asset.id, { download: true }), "_blank");
   };
 
-  // A converted copy comes from the delivery route, so it needs Delivery on
-  // (and transforms enabled for the project — the route refuses otherwise).
-  const handleDownloadAs = async (asset, transform, ext) => {
-    if (!asset.deliveryEnabled) {
-      toast.error("Turn on Delivery for this asset to download other formats.");
-      return;
-    }
+  // Converted on the way out for the signed-in member; the file's public delivery setting plays no part.
+  const handleDownloadAs = async (asset, ext) => {
     const toastId = toast.loading("Preparing download…");
     const filename = filenameFor(asset).replace(/(\.[^.]+)?$/, `.${ext}`);
     try {
-      const res = await fetch(deliveryHref(asset, transform));
+      const res = await fetch(assetFileUrl(asset.id, { download: true, format: ext }));
       if (!res.ok) {
-        toast.error("Couldn't convert this asset. Check that transforms are enabled.", {
-          id: toastId,
-        });
+        toast.error("Couldn't convert this asset.", { id: toastId });
         return;
       }
       saveBlob(await res.blob(), filename);

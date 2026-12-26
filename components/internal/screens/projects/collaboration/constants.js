@@ -23,6 +23,8 @@ import {
   UserCheck,
 } from "lucide-react";
 
+import { appOrigin } from "@/lib/share";
+
 // ---------------------------------------------------------------------------
 // Subject catalog — everything in this workspace that can be routed for
 // approval, shared, or commented on.
@@ -672,9 +674,7 @@ export function initials(name = "") {
   return (parts[0][0] + (parts[1]?.[0] || "")).toUpperCase();
 }
 
-/** Public URL for a share token. Relative so it works on any host. */
+/** Public URL for a share token. */
 export function shareUrl(token) {
-  if (!token) return "";
-  if (typeof window === "undefined") return `/s/${token}`;
-  return `${window.location.origin}/s/${token}`;
+  return token ? `${appOrigin()}/s/${token}` : "";
 }

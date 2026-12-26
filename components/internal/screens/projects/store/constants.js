@@ -105,12 +105,11 @@ export const PROVIDER_META = {
   stripe: { label: "Stripe", variant: "purple", dotClass: "bg-violet-400" },
   test: { label: "Test checkout", variant: "warning", dotClass: "bg-amber-400" },
   manual: { label: "Manual / invoice", variant: "neutral", dotClass: "bg-zinc-400" },
+  unavailable: { label: "Not set up", variant: "warning", dotClass: "bg-amber-400" },
 };
 
 export const PAYMENT_MODE_OPTIONS = [
-  { value: "auto", label: "Automatic — Stripe when configured, test checkout otherwise" },
-  { value: "stripe", label: "Stripe only" },
-  { value: "test", label: "Test checkout (no real payments)" },
+  { value: "auto", label: "Card payments through Stripe" },
   { value: "manual", label: "Invoice / pay later" },
 ];
 

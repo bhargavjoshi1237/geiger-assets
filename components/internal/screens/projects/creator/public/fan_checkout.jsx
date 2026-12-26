@@ -1,15 +1,14 @@
 "use client";
 
-// The built-in test checkout for fan payments (no Stripe key configured), and
-// the landing page a Stripe payment returns to. Shows what's being bought, lets
-// the fan approve or cancel a test payment, then sends them back to the page.
+// The page a Stripe payment returns to. Shows what was bought and how the
+// payment stands, then sends the fan back to the creator's page.
 
-import React, { useState } from "react";
+import React from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { CheckCircle2, CircleX, Clock, CreditCard, Loader2 } from "lucide-react";
+import { CheckCircle2, CircleX, Clock } from "lucide-react";
 import { Button } from "@geiger/ui/button";
-import { accentStyle, formatMoney, postJson } from "./public_kit";
+import { accentStyle, formatMoney } from "./public_kit";
 import { PageTheme } from "./page_theme";
 
 const KIND_LABEL = {
@@ -19,21 +18,10 @@ const KIND_LABEL = {
   message_unlock: "Message unlock",
 };
 
-export function FanCheckout({ profile, theme, payment, token, summary }) {
+export function FanCheckout({ profile, theme, payment, summary }) {
   const router = useRouter();
-  const [busy, setBusy] = useState(null);
-  const [error, setError] = useState("");
   const home = `/c/${encodeURIComponent(profile.handle)}`;
   const accent = accentStyle(profile.accentColor);
-
-  const act = async (decline) => {
-    setBusy(decline ? "decline" : "pay");
-    setError("");
-    const result = await postJson(`/api/creator/${encodeURIComponent(profile.handle)}/pay/${payment.id}`, { token, decline });
-    setBusy(null);
-    if (result.error) return setError(result.error);
-    router.refresh();
-  };
 
   let state;
   if (payment.status === "paid") {
@@ -46,22 +34,6 @@ export function FanCheckout({ profile, theme, payment, token, summary }) {
         </div>
         <Button asChild className="w-full hover:opacity-90" style={accent}>
           <Link href={payment.kind === "message_unlock" ? `${home}?messages=1` : home}>Continue</Link>
-        </Button>
-      </div>
-    );
-  } else if (payment.status === "pending" && payment.provider === "test") {
-    state = (
-      <div className="space-y-4">
-        <p className="rounded-lg border border-amber-500/20 bg-amber-500/10 px-3 py-2 text-xs text-amber-300">
-          Test checkout — no card is charged. Approve to simulate a successful payment.
-        </p>
-        {error ? <p className="text-sm text-red-400">{error}</p> : null}
-        <Button className="h-10 w-full hover:opacity-90" style={accent} disabled={Boolean(busy)} onClick={() => act(false)}>
-          {busy === "pay" ? <Loader2 className="h-4 w-4 animate-spin" /> : <CreditCard className="h-4 w-4" />}
-          Pay {formatMoney(payment.amountCents, payment.currency)}
-        </Button>
-        <Button variant="ghost" className="w-full text-muted-foreground hover:bg-surface-active" disabled={Boolean(busy)} onClick={() => act(true)}>
-          Cancel
         </Button>
       </div>
     );

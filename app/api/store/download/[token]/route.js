@@ -6,6 +6,9 @@ import { DOWNLOAD_COLUMNS, assetDownloadResponse } from "@/lib/storage/download_
 
 export const runtime = "nodejs";
 
+// How long an interrupted download may be picked up again without using another one.
+const RESUME_WINDOW_MS = 60 * 60 * 1000;
+
 const PROBLEM_STATUS = { revoked: 410, expired: 410, exhausted: 429, missing: 404 };
 const PROBLEM_TEXT = {
   revoked: "This download link has been revoked.",
@@ -33,23 +36,29 @@ export async function GET(request, { params }) {
     .is("deleted_at", null)
     .maybeSingle();
   const entitlement = normalizeEntitlement(row);
+  // The rest of a download that was cut off, not a new one.
+  const resuming =
+    /^bytes=[1-9]/.test(request.headers.get("range") || "") &&
+    Date.now() - new Date(row?.last_downloaded_at || 0).getTime() < RESUME_WINDOW_MS;
   const problem = entitlementProblem(entitlement);
-  if (problem) {
+  if (problem && !(resuming && problem === "exhausted")) {
     return NextResponse.json({ error: PROBLEM_TEXT[problem] }, { status: PROBLEM_STATUS[problem] });
   }
 
   // Take the download before serving it, conditioned on the count just read,
   // so two parallel requests can't both spend the last one.
-  const { data: taken } = await db
-    .from("store_entitlements")
-    .update({
-      downloads_count: entitlement.downloadsCount + 1,
-      last_downloaded_at: new Date().toISOString(),
-    })
-    .eq("id", entitlement.id)
-    .eq("downloads_count", entitlement.downloadsCount)
-    .select("id");
-  if (!taken?.length) return NextResponse.json({ error: "Try the download again." }, { status: 409 });
+  if (!resuming) {
+    const { data: taken } = await db
+      .from("store_entitlements")
+      .update({
+        downloads_count: entitlement.downloadsCount + 1,
+        last_downloaded_at: new Date().toISOString(),
+      })
+      .eq("id", entitlement.id)
+      .eq("downloads_count", entitlement.downloadsCount)
+      .select("id");
+    if (!taken?.length) return NextResponse.json({ error: "Try the download again." }, { status: 409 });
+  }
 
   const { data: asset } = await db
     .from("assets")
@@ -62,5 +71,6 @@ export async function GET(request, { params }) {
   return assetDownloadResponse(asset, {
     maxEdge: RENDITIONS[entitlement.rendition]?.maxEdge ?? null,
     format: entitlement.format || "original",
+    request,
   });
 }

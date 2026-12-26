@@ -51,6 +51,9 @@ export function ProjectProvider({ children, preview = false }) {
   const [projects, setProjects] = useState([]);
   const [loading, setLoading] = useState(!preview);
 
+  const [failed, setFailed] = useState(false);
+
+  // null means the list couldn't be read, which is not the same as having no projects.
   const fetchProjects = useCallback(async () => {
     if (preview) return [PREVIEW_PROJECT];
     if (!isSupabaseConfigured()) return [];
@@ -63,27 +66,29 @@ export function ProjectProvider({ children, preview = false }) {
         .order("created_at", { ascending: true });
       if (error) {
         console.error("[project-context] load", error.message);
-        return [];
+        return null;
       }
       return data || [];
     } catch (e) {
       console.error("[project-context] load", e);
-      return [];
+      return null;
     }
   }, [preview]);
 
   const refresh = useCallback(async () => {
     const rows = await fetchProjects();
-    setProjects(rows);
+    setFailed(!rows);
+    if (rows) setProjects(rows);
     setLoading(false);
-    return rows;
+    return rows ?? [];
   }, [fetchProjects]);
 
   useEffect(() => {
     let alive = true;
     fetchProjects().then((rows) => {
       if (!alive) return;
-      setProjects(rows);
+      setFailed(!rows);
+      setProjects(rows ?? []);
       setLoading(false);
     });
     return () => {
@@ -116,10 +121,11 @@ export function ProjectProvider({ children, preview = false }) {
       urlProjectId: projectId || null,
       projects,
       loading,
+      failed,
       setActiveProject: setProject,
       refresh,
     }),
-    [project, projectId, projects, loading, setProject, refresh],
+    [project, projectId, projects, loading, failed, setProject, refresh],
   );
 
   return (

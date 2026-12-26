@@ -45,40 +45,6 @@ export const VISIBILITY_META = {
   },
 };
 
-export const DOMAIN_STATUS_META = {
-  pending: {
-    variant: "neutral",
-    label: "Pending",
-    className: "bg-zinc-500/15 text-muted-foreground border-zinc-500/30",
-    dotClass: "bg-zinc-400",
-  },
-  verifying: {
-    variant: "info",
-    label: "Verifying",
-    className: "bg-blue-500/15 text-blue-700 dark:text-blue-300 border-blue-500/30",
-    dotClass: "bg-blue-400",
-  },
-  active: {
-    variant: "success",
-    label: "Active",
-    className: "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-500/30",
-    dotClass: "bg-emerald-400",
-  },
-  failed: {
-    variant: "destructive",
-    label: "Failed",
-    className: "bg-red-500/15 text-red-700 dark:text-red-300 border-red-500/30",
-    dotClass: "bg-red-400",
-  },
-};
-
-export const SSL_STATUS_META = {
-  none: { label: "No certificate", className: "bg-zinc-500/15 text-muted-foreground border-zinc-500/30" },
-  pending: { label: "Issuing", className: "bg-blue-500/15 text-blue-700 dark:text-blue-300 border-blue-500/30" },
-  issued: { label: "Secured", className: "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-500/30" },
-  error: { label: "Error", className: "bg-red-500/15 text-red-700 dark:text-red-300 border-red-500/30" },
-};
-
 export const REQUEST_STATUS_META = {
   pending: {
     variant: "warning",
@@ -140,11 +106,6 @@ export const DOWNLOAD_MODE_OPTIONS = Object.entries(DOWNLOAD_MODE_META).map(([va
 export const SOURCE_OPTIONS = [
   { value: "collection", label: "Collection (live)" },
   { value: "curated", label: "Curated selection" },
-];
-
-export const DOMAIN_KIND_OPTIONS = [
-  { value: "subdomain", label: "Geiger subdomain" },
-  { value: "custom", label: "Custom domain" },
 ];
 
 export const STATUS_FILTER_OPTIONS = [{ value: "all", label: "All Statuses" }, ...STATUS_OPTIONS];

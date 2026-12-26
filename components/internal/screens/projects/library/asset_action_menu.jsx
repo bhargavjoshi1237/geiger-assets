@@ -34,11 +34,11 @@ import {
   DropdownMenuTrigger,
 } from "@geiger/ui/dropdown-menu";
 
-// Delivery transforms offered as alternate downloads / URLs for images.
+// Formats a member can download an image in.
 const DOWNLOAD_FORMATS = [
-  { label: "As WebP", transform: "f_webp", ext: "webp" },
-  { label: "As JPG", transform: "f_jpg", ext: "jpg" },
-  { label: "As PNG", transform: "f_png", ext: "png" },
+  { label: "As WebP", ext: "webp" },
+  { label: "As JPG", ext: "jpg" },
+  { label: "As PNG", ext: "png" },
 ];
 
 const URL_VARIANTS = [
@@ -129,7 +129,7 @@ export function AssetActionMenu({ asset, actions }) {
                   <Item
                     key={f.ext}
                     icon={Download}
-                    onSelect={run(actions.downloadAs, f.transform, f.ext)}
+                    onSelect={run(actions.downloadAs, f.ext)}
                   >
                     {f.label}
                   </Item>

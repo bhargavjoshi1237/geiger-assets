@@ -1,16 +1,10 @@
 import { NextResponse } from "next/server";
-import { cookies } from "next/headers";
 
-import { accessProblem, loadGalleryBySlug, unlockCookieName } from "@/lib/supabase/gallery_server";
+import { requestAppUrl } from "@/lib/app_url";
 import { createCheckout, previewCheckout } from "@/lib/commerce/server";
+import { openGallery } from "@/lib/supabase/gallery_server";
 
 export const runtime = "nodejs";
-
-function originOf(request) {
-  const configured = process.env.NEXT_PUBLIC_APP_URL;
-  const base = process.env.NEXT_PUBLIC_BASE_PATH || "";
-  return `${(configured || new URL(request.url).origin).replace(/\/+$/, "")}${base}`;
-}
 
 /**
  * Start checkout for a gallery cart.
@@ -18,8 +12,8 @@ function originOf(request) {
  * The same access check as the page runs first, so a gated gallery can't be
  * bought from. The cart is re-priced server-side from the catalogue — the
  * browser only says *what* it wants, never what it costs. Responds with the
- * URL to send the buyer to: Stripe Checkout, or the order page (test / manual
- * checkout, or a free order that's already complete). With `preview: true`
+ * URL to send the buyer to: Stripe Checkout, or the order page (pay by invoice,
+ * or a free order that's already complete). With `preview: true`
  * it only prices the cart (and checks the discount code) and creates nothing.
  */
 export async function POST(request, { params }) {
@@ -31,12 +25,9 @@ export async function POST(request, { params }) {
     return NextResponse.json({ error: "Bad request" }, { status: 400 });
   }
 
-  const resolved = await loadGalleryBySlug(slug);
-  const gallery = resolved?.gallery;
-  if (!gallery) return NextResponse.json({ error: "Not found" }, { status: 404 });
-  const jar = await cookies();
-  const unlocked = jar.get(unlockCookieName(gallery.id))?.value === "1";
-  if (accessProblem(gallery, { unlocked })) return NextResponse.json({ error: "Not found" }, { status: 404 });
+  const opened = await openGallery(slug);
+  if (!opened || opened.problem) return NextResponse.json({ error: "Not found" }, { status: 404 });
+  const { gallery } = opened;
 
   if (body?.preview) {
     const preview = await previewCheckout({ gallery, body });
@@ -44,7 +35,7 @@ export async function POST(request, { params }) {
     return NextResponse.json(preview);
   }
 
-  const result = await createCheckout({ gallery, body, origin: originOf(request) });
+  const result = await createCheckout({ gallery, body, origin: requestAppUrl(request) });
   if (result.error) return NextResponse.json({ error: result.error }, { status: result.status || 400 });
   return NextResponse.json({ url: result.url, orderId: result.orderId });
 }

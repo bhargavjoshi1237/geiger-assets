@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useRef } from "react";
-import { Check, History, Loader2, RotateCcw, Upload } from "lucide-react";
+import { Check, History, Loader2, Lock, RotateCcw, Upload } from "lucide-react";
 
 import { Button } from "@geiger/ui/button";
 import { Badge } from "@geiger/ui/badge";
@@ -20,6 +20,8 @@ export function VersionsSection({
 }) {
   const inputRef = useRef(null);
 
+  const locked = versions.some((v) => v.isCurrent && v.isLocked);
+
   const pick = (e) => {
     const file = e.target.files?.[0];
 
@@ -30,13 +32,17 @@ export function VersionsSection({
   return (
     <SectionCard
       title="Version Control"
-      description="An inspectable history of every revision."
+      description={
+        locked
+          ? "The current version was approved and is locked. Reopen its review to replace the file or switch versions."
+          : "An inspectable history of every revision."
+      }
       action={
         onReplace ? (
           <Button
             variant="outline"
             size="sm"
-            disabled={replacing}
+            disabled={replacing || locked}
             className="h-7 border-border bg-transparent text-xs text-muted-foreground hover:bg-surface-active hover:text-foreground"
             onClick={() => inputRef.current?.click()}
           >
@@ -100,13 +106,19 @@ export function VersionsSection({
                       Current
                     </Badge>
                   ) : null}
+                  {v.isLocked ? (
+                    <Badge className="border border-border bg-surface-card px-1.5 py-0 text-[10px] text-text-secondary">
+                      <Lock className="h-2.5 w-2.5" />
+                      Approved
+                    </Badge>
+                  ) : null}
                 </div>
                 <p className="text-[11px] text-text-tertiary">
                   {v.sizeBytes != null ? formatBytes(v.sizeBytes) : "—"}
                   {v.createdAt ? ` · ${formatDate(v.createdAt)}` : ""}
                 </p>
               </div>
-              {!v.isCurrent ? (
+              {!v.isCurrent && !locked ? (
                 <Button
                   variant="ghost"
                   size="sm"

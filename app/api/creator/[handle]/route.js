@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 
+import { requestAppUrl } from "@/lib/app_url";
 import { currentFan } from "@/lib/creator/fan_auth";
 import {
   clientViewer,
@@ -56,7 +57,7 @@ export async function POST(request, { params }) {
   }
   if (!fan) return NextResponse.json({ error: "Sign in first.", signIn: true }, { status: 401 });
 
-  const origin = new URL(request.url).origin;
+  const origin = requestAppUrl(request);
   let result;
   switch (body.action) {
     case "join": {

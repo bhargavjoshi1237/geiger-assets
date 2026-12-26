@@ -14,8 +14,8 @@ const SUMMARY = {
 };
 
 /**
- * Test checkout for a fan payment, and the return page after Stripe. The
- * payment's access token in the URL is the only key — without it, 404.
+ * Where Stripe returns a fan after paying. The payment's access token in the
+ * URL is the only key — without it, 404.
  */
 export default async function FanPaymentRoute({ params, searchParams }) {
   const { handle, paymentId } = await params;
@@ -39,13 +39,10 @@ export default async function FanPaymentRoute({ params, searchParams }) {
     <FanCheckout
       profile={{ ...creator.profile, accentColor: creator.page.theme.accent }}
       theme={creator.page.theme}
-      token={token}
       summary={summary}
       payment={{
-        id: payment.id,
         kind: payment.kind,
         status: payment.status,
-        provider: payment.provider,
         amountCents: Number(payment.amount_cents),
         currency: payment.currency,
         promoCode: payment.metadata?.promo_code || "",

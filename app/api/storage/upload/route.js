@@ -69,6 +69,7 @@ export async function POST(request) {
   if (result.error === "too_large") return NextResponse.json({ error: "too_large" }, { status: 413 });
   if (result.error === "unsupported_type") return NextResponse.json({ error: "unsupported_type" }, { status: 415 });
   if (result.error === "type_mismatch") return NextResponse.json({ error: "type_mismatch" }, { status: 422 });
+  if (result.error === "version_locked") return NextResponse.json({ error: "version_locked" }, { status: 423 });
   if (result.error) return NextResponse.json({ error: result.error }, { status: 400 });
   return NextResponse.json(result);
 }

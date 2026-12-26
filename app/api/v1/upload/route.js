@@ -37,6 +37,9 @@ export async function POST(request) {
   });
   if (result.error === "too_large") return apiError("too_large", "File exceeds the size limit.", 413);
   if (result.error === "unsupported_type") return apiError("unsupported_type", "File type is not supported.", 415);
+  if (result.error === "version_locked") {
+    return apiError("version_locked", "This asset was approved and is locked. Reopen its review to replace the file.", 423);
+  }
   if (result.error) return apiError("bad_request", "Could not start the upload.", 400);
   return ok(
     {

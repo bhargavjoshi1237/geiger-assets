@@ -60,6 +60,7 @@ import { listGalleries, updateGallery } from "@/lib/supabase/galleries";
 import { listCollections } from "@/lib/supabase/collections";
 import { getUser } from "@/lib/supabase/user";
 import { useWorkspaceUrl } from "@/lib/hooks/use-workspace-url";
+import { galleryShareUrl } from "@/lib/share";
 
 const TABS = [
   { value: "galleries", label: "Selling galleries", icon: Images },
@@ -265,7 +266,7 @@ export function StorefrontScreen({ projectId }) {
                 ? { icon: Pause, label: "Stop selling", onSelect: () => toggleSelling(g) }
                 : { icon: Play, label: "Start selling", onSelect: () => toggleSelling(g) },
               ...(g.slug && g.status === "published"
-                ? [{ icon: ExternalLink, label: "Open public page", onSelect: () => window.open(`/g/${g.slug}`, "_blank", "noopener") }]
+                ? [{ icon: ExternalLink, label: "Open public page", onSelect: () => window.open(galleryShareUrl(g.slug), "_blank", "noopener") }]
                 : []),
             ]}
             onEdit={() => openGallery(g)}

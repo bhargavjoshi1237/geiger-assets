@@ -288,7 +288,7 @@ export function GeneralSettingsScreen({ projectId }) {
           />
           <SettingRow
             title="Deliver new assets by default"
-            description="New uploads arrive with delivery already on, so their /d/ URLs work immediately. Existing assets keep whatever they have."
+            description="New uploads get a public /d/ address straight away: anyone who has it can open the original. Files that are for sale or locked stay closed. Existing assets keep whatever they have."
             checked={delivery.deliveryDefaultEnabled}
             onCheckedChange={(v) => patchDelivery({ deliveryDefaultEnabled: v })}
           />

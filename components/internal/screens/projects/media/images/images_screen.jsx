@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useEffect, useMemo, useState } from "react";
-import { ArrowLeft, Image as ImageIcon, Download, Link2, Maximize2, Crosshair, Loader2, Upload } from "lucide-react";
+import { ArrowLeft, Image as ImageIcon, Download, Link2, Maximize2, Upload } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@geiger/ui/button";
 import { Badge } from "@geiger/ui/badge";
@@ -9,7 +9,6 @@ import { MainScreenWrapper } from "@/components/internal/shared/screen_wrappers"
 import {
   DataTable,
   EmptyState,
-  Field,
   LoadingArea,
   ScreenHeader,
   SearchInput,
@@ -28,6 +27,7 @@ import {
   formatBytes,
   formatDate,
 } from "@/components/internal/screens/projects/library/constants";
+import { useWorkspaceUrl } from "@/lib/hooks/use-workspace-url";
 import { assetFileUrl } from "@/lib/storage/client";
 import { copyAssetLink } from "@/lib/delivery/copy_link";
 import { listAssets } from "@/lib/supabase/assets";
@@ -58,43 +58,10 @@ function isRawAsset(a) {
   return ["dng", "cr2", "cr3", "nef", "arw", "orf", "rw2", "raw"].includes(ext) || a?.type === "raw";
 }
 
-function FocalPointPicker({ value, onChange }) {
-  return (
-    <button
-      type="button"
-      onClick={(e) => {
-        const rect = e.currentTarget.getBoundingClientRect();
-        const x = Math.round(((e.clientX - rect.left) / rect.width) * 100);
-        const y = Math.round(((e.clientY - rect.top) / rect.height) * 100);
-        onChange({ x, y });
-      }}
-      className="relative block aspect-video w-full overflow-hidden rounded-xl border border-border bg-surface-card"
-      aria-label="Set focal point"
-    >
-      <div className="absolute inset-0 bg-[linear-gradient(135deg,rgba(255,255,255,0.06)_0%,transparent_60%)]" />
-      <div className="absolute inset-0 grid grid-cols-3 grid-rows-3">
-        {Array.from({ length: 9 }).map((_, i) => (
-          <div key={i} className="border border-border/40" />
-        ))}
-      </div>
-      <div
-        className="absolute flex h-6 w-6 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full border-2 border-white bg-primary/80 shadow"
-        style={{ left: `${value.x}%`, top: `${value.y}%` }}
-      >
-        <Crosshair className="h-3 w-3 text-white" />
-      </div>
-      <span className="absolute bottom-2 left-2 rounded bg-black/60 px-2 py-0.5 text-[11px] text-white">
-        {value.x}% · {value.y}%
-      </span>
-    </button>
-  );
-}
-
-function ImageDetail({ asset, onBack, focalPoints, onFocalChange }) {
+function ImageDetail({ asset, onBack }) {
   const parsed = parseDimensions(asset.dimensions);
   const orientation = getOrientation(asset);
   const raw = isRawAsset(asset);
-  const focal = focalPoints[asset.id] || { x: 50, y: 50 };
   const fileUrl = asset.storageKey ? assetFileUrl(asset.id, {}) : asset.thumbnailUrl;
   const meta = [
     { label: "Dimensions", value: asset.dimensions || "—" },
@@ -138,7 +105,7 @@ function ImageDetail({ asset, onBack, focalPoints, onFocalChange }) {
         </div>
       </div>
       <div className="grid gap-4 lg:grid-cols-[minmax(0,1.5fr)_minmax(300px,0.8fr)]">
-        <SectionCard title="Preview" description="High-resolution zoom and focal point for smart crops." action={<Badge className="border border-border bg-surface-card px-2 py-0.5 text-[11px] text-text-secondary"><Maximize2 className="mr-1 h-3 w-3" />{parsed ? `${parsed.width}×${parsed.height}` : "Preview"}</Badge>}>
+        <SectionCard title="Preview" action={<Badge className="border border-border bg-surface-card px-2 py-0.5 text-[11px] text-text-secondary"><Maximize2 className="mr-1 h-3 w-3" />{parsed ? `${parsed.width}×${parsed.height}` : "Preview"}</Badge>}>
           <div className="overflow-hidden rounded-xl border border-border bg-muted dark:bg-black/40">
             {fileUrl ? (
               <img src={fileUrl} alt={asset.name} className="max-h-[420px] w-full cursor-zoom-in object-contain transition-transform hover:scale-[1.02]" />
@@ -147,11 +114,6 @@ function ImageDetail({ asset, onBack, focalPoints, onFocalChange }) {
                 <ImageIcon className="h-10 w-10" />
               </div>
             )}
-          </div>
-          <div className="mt-4">
-            <Field label="Focal point" hint="Click to place. Renditions and smart crops keep this subject.">
-              <FocalPointPicker value={focal} onChange={(v) => onFocalChange(asset.id, v)} />
-            </Field>
           </div>
         </SectionCard>
         <div className="space-y-4">
@@ -171,12 +133,8 @@ function ImageDetail({ asset, onBack, focalPoints, onFocalChange }) {
               {(asset.tags || []).length === 0 ? <span className="text-xs text-text-tertiary">No tags yet.</span> : null}
             </div>
           </SectionCard>
-          <SectionCard title="Color & source" description="Profile and capture facts.">
+          <SectionCard title="Source">
             <div className="space-y-2.5 text-sm">
-              <div className="flex items-center justify-between gap-3">
-                <span className="text-text-secondary">Color profile</span>
-                <span className="font-medium text-foreground">{asset.colorProfile || "sRGB"}</span>
-              </div>
               <div className="flex items-center justify-between gap-3">
                 <span className="text-text-secondary">Source</span>
                 <span className="font-medium text-foreground">{raw ? "Camera RAW" : "Processed image"}</span>
@@ -205,7 +163,7 @@ export function ImagesScreen({ projectId }) {
   const [sourceFilter, setSourceFilter] = useState("all");
   const [statusFilter, setStatusFilter] = useState("all");
   const [openId, setOpenId] = useState(null);
-  const [focalPoints, setFocalPoints] = useState({});
+  const { setTab } = useWorkspaceUrl();
 
   useEffect(() => {
     let alive = true;
@@ -297,15 +255,7 @@ export function ImagesScreen({ projectId }) {
 
   if (openAsset) {
     return (
-      <ImageDetail
-        asset={openAsset}
-        onBack={() => setOpenId(null)}
-        focalPoints={focalPoints}
-        onFocalChange={(id, v) => {
-          setFocalPoints((p) => ({ ...p, [id]: v }));
-          toast.success(`Focal point set to ${v.x}%, ${v.y}%.`);
-        }}
-      />
+      <ImageDetail asset={openAsset} onBack={() => setOpenId(null)} />
     );
   }
 
@@ -313,9 +263,9 @@ export function ImagesScreen({ projectId }) {
     <MainScreenWrapper>
       <ScreenHeader
         title="Images"
-        description="Photography, graphics, and raster media — inspect dimensions, orientation, color, and focal points."
+        description="Photography, graphics, and raster media — inspect dimensions, orientation, and color."
         actions={
-          <Button className="bg-primary text-primary-foreground hover:bg-primary/90" onClick={() => toast.info("Upload from Asset Library to add images." )}>
+          <Button className="bg-primary text-primary-foreground hover:bg-primary/90" onClick={() => setTab("Upload Center")}>
             <Upload className="h-4 w-4" /> Upload images
           </Button>
         }
@@ -347,7 +297,7 @@ export function ImagesScreen({ projectId }) {
           <ListPagination {...pager} itemLabel="images" />
         </div>
       )}
-      {loading ? null : <p className="flex items-center gap-1.5 text-xs text-text-tertiary"><Loader2 className="hidden h-3 w-3" />Showing {filtered.length} of {assets.length} images</p>}
+      {loading ? null : <p className="flex items-center gap-1.5 text-xs text-text-tertiary">Showing {filtered.length} of {assets.length} images</p>}
     </MainScreenWrapper>
   );
 }

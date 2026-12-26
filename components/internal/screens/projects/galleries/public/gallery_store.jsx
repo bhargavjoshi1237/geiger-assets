@@ -449,9 +449,8 @@ export function CartSheet({ open, onOpenChange, gallery, store, cart, assetsById
       ? "Get it free"
       : provider === "manual"
         ? `Place order · ${formatPrice(total, currency)}`
-        : provider === "test"
-          ? `Pay ${formatPrice(total, currency)} (test)`
-          : `Pay ${formatPrice(total, currency)}`;
+        : `Pay ${formatPrice(total, currency)}`;
+  const cantPay = provider === "unavailable" && total > 0;
 
   const submit = async () => {
     if (!formOk || submitting) return;
@@ -492,9 +491,7 @@ export function CartSheet({ open, onOpenChange, gallery, store, cart, assetsById
                 ? `${lines.length} item${lines.length === 1 ? "" : "s"} from ${store.settings.store.name || gallery.name}`
                 : provider === "manual"
                   ? "You'll get an invoice to pay; files unlock once it's paid."
-                  : provider === "test"
-                    ? "Test checkout — no real payment is taken."
-                    : "You'll pay securely on the next page."}
+                  : "You'll pay securely on the next page."}
             </SheetDescription>
           </SheetHeader>
 
@@ -679,10 +676,11 @@ export function CartSheet({ open, onOpenChange, gallery, store, cart, assetsById
                   </p>
                 )}
               </div>
+              {cantPay ? <p className="text-xs text-amber-700 dark:text-amber-400">This store can&apos;t take payments yet.</p> : null}
               {step === "cart" ? (
                 <Button
                   className="w-full bg-primary text-primary-foreground hover:bg-primary/90"
-                  disabled={!priced || pricing || hasErrors || belowMinimum}
+                  disabled={!priced || pricing || hasErrors || belowMinimum || cantPay}
                   onClick={() => setStep("details")}
                 >
                   Checkout
@@ -696,7 +694,7 @@ export function CartSheet({ open, onOpenChange, gallery, store, cart, assetsById
                     type="submit"
                     form="gallery-checkout"
                     className="flex-1 bg-primary text-primary-foreground hover:bg-primary/90"
-                    disabled={!formOk || !priced || pricing || hasErrors || belowMinimum || submitting}
+                    disabled={!formOk || !priced || pricing || hasErrors || belowMinimum || cantPay || submitting}
                   >
                     {submitting ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
                     {payLabel}

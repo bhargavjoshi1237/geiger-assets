@@ -84,9 +84,14 @@ export async function POST(request) {
   }
 
   try {
+    // Older versions keep their own previews, so restoring one brings its picture back.
+    const { data: versions, error: versionsError } = await admin.schema("assets").from("asset_versions")
+      .select("thumbnail_url, mini_thumbnail_url").eq("asset_id", assetId);
+    if (versionsError) throw versionsError;
+    const kept = new Set(versions.flatMap((v) => [v.thumbnail_url, v.mini_thumbnail_url]));
     await removeThumbnailUrls(
       storage,
-      parts.map((part) => row[part.column]),
+      parts.map((part) => row[part.column]).filter((url) => !kept.has(url)),
       `p/${row.project_id}/thumb/${assetId}/`,
     );
   } catch (error) {

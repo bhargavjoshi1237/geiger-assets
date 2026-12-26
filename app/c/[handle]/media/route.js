@@ -3,8 +3,8 @@ import { NextResponse } from "next/server";
 import { currentFan } from "@/lib/creator/fan_auth";
 import { creatorDb, isPageAsset, loadCreator, loadInbox, loadViewer, postAssetFor } from "@/lib/creator/server";
 import { requireProjectAccess } from "@/lib/storage/auth";
+import { visitorFileResponse } from "@/lib/storage/download_response";
 import { getAssetRow, isStorageConfigured } from "@/lib/storage/service";
-import { backendForRef, refFromAssetRow } from "@/lib/storage/backends/index.js";
 
 export const runtime = "nodejs";
 
@@ -12,8 +12,8 @@ export const runtime = "nodejs";
  * The full-resolution file behind a post's media item (?post=<id>&i=<n>), a DM attachment
  * (?message=<id>) or the page layout's own media (?page=<assetId>, e.g. a hero video; the
  * builder's unpublished draft media needs &preview=1 and a workspace session). Access is re-checked on every request with the same rules
- * the page used, so a locked file can't be fetched by guessing its URL; the
- * response is a short-lived signed redirect that's never shared-cached.
+ * the page used, so a locked file can't be fetched by guessing its URL, and
+ * the response never gives away an address that outlives that check.
  */
 export async function GET(request, { params }) {
   if (!isStorageConfigured()) return NextResponse.json({ error: "storage_unconfigured" }, { status: 503 });
@@ -51,8 +51,6 @@ export async function GET(request, { params }) {
   if (!row?.storage_key || row.project_id !== creator.profile.projectId) {
     return NextResponse.json({ error: "not_found" }, { status: 404 });
   }
-  const ref = refFromAssetRow(row) || { backend: "s3", key: row.storage_key };
-  const url = await backendForRef(ref).signRead(ref, { download: searchParams.get("download") === "1", filename: row.original_filename || row.name });
-  if (!url) return NextResponse.json({ error: "sign_failed" }, { status: 500 });
-  return NextResponse.redirect(url, { status: 307, headers: { "Cache-Control": "private, no-store" } });
+  const file = await visitorFileResponse(row, { request, download: searchParams.get("download") === "1" });
+  return file || NextResponse.json({ error: "not_found" }, { status: 404 });
 }

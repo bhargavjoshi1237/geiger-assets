@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 
+import { requestAppUrl } from "@/lib/app_url";
 import { requireProjectAccess } from "@/lib/storage/auth";
 import { creatorDb } from "@/lib/creator/server";
 import { issueResetToken } from "@/lib/creator/fan_hub";
@@ -30,6 +31,5 @@ export async function POST(request) {
 
   const token = await issueResetToken(db, member.fan_account_id, access.userId);
   if (!token) return NextResponse.json({ error: "Couldn't create the link." }, { status: 500 });
-  const origin = new URL(request.url).origin;
-  return NextResponse.json({ url: `${origin}/fan/reset?token=${token}` });
+  return NextResponse.json({ url: `${requestAppUrl(request)}/fan/reset?token=${token}` });
 }

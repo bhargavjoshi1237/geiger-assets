@@ -39,6 +39,7 @@ import {
 } from "@geiger/ui/dropdown-menu";
 import { EmptyState } from "@/components/internal/shared/screen_kit";
 import { PREVIEW_MESSAGE, normalizePageConfig, sectionVisible } from "@/lib/creator/page_config";
+import { appOrigin } from "@/lib/share";
 import { cn } from "@/lib/utils";
 import { FanAuthDialog } from "./fan_auth_dialog";
 import { FanInboxDrawer } from "./fan_inbox";
@@ -594,7 +595,7 @@ function unlocksByTier(tiers, feed) {
   return map;
 }
 
-export function CreatorPage({ creator: initialCreator, viewer, feed, bundles = [], provider, initialTab = "home", initialPromo = "", initialPost = "", initialMessages = false, preview = false }) {
+export function CreatorPage({ creator: initialCreator, viewer, feed, bundles = [], paymentsAvailable = true, initialTab = "home", initialPromo = "", initialPost = "", initialMessages = false, preview = false }) {
   const [draft, setDraft] = useState(null);
   const creator = useMemo(() => {
     const base = draft
@@ -731,7 +732,7 @@ export function CreatorPage({ creator: initialCreator, viewer, feed, bundles = [
   const renew = () => (currentTier ? actions.checkout(`join:${currentTier.id}`, { kind: "subscription", tierId: currentTier.id, cycle: viewer.subscription?.cycle || "month" }) : setTab("membership"));
   const manage = () => (viewer.subscription?.cancelAtPeriodEnd ? actions.toggleCancel(false) : setCancelOpen(true));
   const share = async () => {
-    const url = `${window.location.origin}/c/${encodeURIComponent(profile.handle)}`;
+    const url = `${appOrigin()}/c/${encodeURIComponent(profile.handle)}`;
     try {
       if (navigator.share) await navigator.share({ title: profile.displayName, url });
       else {
@@ -795,6 +796,7 @@ export function CreatorPage({ creator: initialCreator, viewer, feed, bundles = [
   const banner = (
     <LifecycleBanner viewer={viewer} currentTier={currentTier} newCount={newCount} onRenew={renew} onResume={() => actions.toggleCancel(false)} onRejoin={() => setTab("membership")} />
   );
+  const sellsSomething = tiers.some((t) => !t.isFree) || bundles.length > 0 || profile.tipsEnabled || feed.some((p) => p.visibility === "ppv");
   const backdropUrl = page.theme.backdrop === "image" ? creator.pageAssets?.[page.theme.backdropAssetId]?.thumbnailUrl : "";
   const showMobileBar = page.cta.mobileBar && !currentTier && tiers.length > 0;
 
@@ -829,6 +831,11 @@ export function CreatorPage({ creator: initialCreator, viewer, feed, bundles = [
       </div>
 
       <main className="cp-container mt-8 space-y-10 sm:space-y-14">
+        {!paymentsAvailable && sellsSomething ? (
+          <p className="cp-card px-4 py-3 text-sm text-text-secondary">
+            {profile.displayName} can&apos;t take payments yet, so paid tiers, tips and unlocks aren&apos;t available.
+          </p>
+        ) : null}
         {activeTab === "home" ? (
           <>
             {banner}

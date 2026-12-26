@@ -9,7 +9,7 @@ import {
   useProject,
   pickDefaultProjectId,
 } from "@/context/project-context";
-import { goToSuiteLogin } from "@/lib/workspace/suite_session";
+import { NoProject } from "@/components/internal/workspace/no_project";
 
 function ProjectResolver() {
   const router = useRouter();
@@ -17,14 +17,11 @@ function ProjectResolver() {
 
   useEffect(() => {
     if (loading) return;
-    if (projects.length === 0) {
-      goToSuiteLogin();
-      return;
-    }
     const id = pickDefaultProjectId(projects);
     if (id) router.replace(`/project/${id}`);
   }, [loading, projects, router]);
 
+  if (!loading && projects.length === 0) return <NoProject />;
   return <LoadingScreen size={80} />;
 }
 

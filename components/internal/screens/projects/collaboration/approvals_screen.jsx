@@ -520,7 +520,6 @@ export function ApprovalsScreen({ projectId }) {
     return (
       <ReviewDetailScreen
         review={selected}
-        pipeline={pipelines.find((p) => p.id === selected.pipelineId) || null}
         roles={roles}
         user={user}
         onBack={() => setOpenId(null)}

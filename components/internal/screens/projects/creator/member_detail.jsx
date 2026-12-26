@@ -22,6 +22,7 @@ import { SelectField } from "./creator_kit";
 import { SubscriptionDialog, buildSubscription } from "./subscription_dialog";
 import { createSubscription, updateMember, updateSubscription } from "@/lib/supabase/creator";
 import { getUser } from "@/lib/supabase/user";
+import { BASE_PATH } from "@/lib/app_url";
 
 const NAV = [
   {
@@ -112,7 +113,7 @@ export function MemberDetailScreen({ member, subscriptions, invoices, tips, mess
   const copyResetLink = async () => {
     setResetting(true);
     try {
-      const res = await fetch("/api/fans/reset-link", {
+      const res = await fetch(`${BASE_PATH}/api/fans/reset-link`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ memberId: member.id }),

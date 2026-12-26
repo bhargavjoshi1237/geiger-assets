@@ -1,6 +1,7 @@
 // Shared helpers for the public creator pages (/c/<handle>). Plain functions —
 // the components own their JSX.
 
+import { BASE_PATH } from "@/lib/app_url";
 import { contrastText } from "@/lib/creator/page_config";
 
 /** Inline style for a surface filled with the creator's accent, text kept readable. */
@@ -50,10 +51,10 @@ export const VISIBILITY_LABEL = {
   ppv: "Pay-per-view",
 };
 
-/** POST JSON and return the parsed body, or { error } on any failure. */
-export async function postJson(url, body) {
+/** POST JSON to one of this app's own paths and return the parsed body, or { error } on any failure. */
+export async function postJson(path, body) {
   try {
-    const res = await fetch(url, {
+    const res = await fetch(`${BASE_PATH}${path}`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(body || {}),

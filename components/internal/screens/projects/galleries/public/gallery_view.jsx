@@ -64,20 +64,18 @@ import { GalleryLightbox } from "./gallery_lightbox";
 import { GallerySlideshow } from "./gallery_slideshow";
 import { BundleBar, BuyDialog, CartSheet, offerSummary, useGalleryCart } from "./gallery_store";
 import { Popover, PopoverContent, PopoverTrigger } from "@geiger/ui/popover";
-import { assetOffers, formatPrice, fromPrice, galleryOffers, isGalleryOfferId } from "@/lib/commerce/pricing";
-import {
-  addFavorite,
-  createDownloadRequest,
-  listFavorites,
-  mintVisitorToken,
-  recordGalleryEvent,
-  removeFavorite,
-  resolveVisitor,
-} from "@/lib/supabase/gallery_audience";
+import { BASE_PATH } from "@/lib/app_url";
+import { assetOffers, formatPrice, fromPrice, galleryOffers, isGalleryOfferId, sellsFile } from "@/lib/commerce/pricing";
 
 const TOKEN_KEY = "geiger_gallery_visitor";
 
 const WIDE_OFFER_ICON = { bundle: Boxes, physical: Package, unlock: LockOpen };
+
+/** URL-safe anonymous identity. */
+function mintVisitorToken() {
+  const alphabet = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789";
+  return Array.from(crypto.getRandomValues(new Uint8Array(20)), (b) => alphabet[b % alphabet.length]).join("");
+}
 
 /** Per-browser visitor identity, stable across visits to any gallery. */
 function readVisitorToken() {
@@ -90,6 +88,21 @@ function readVisitorToken() {
   } catch {
     // Private mode or blocked storage — fall back to a per-session identity.
     return mintVisitorToken();
+  }
+}
+
+/** Tell the server what this visitor did. Returns its reply, or null when it wasn't saved. */
+async function visitorAction(slug, token, action, details) {
+  try {
+    const res = await fetch(`${BASE_PATH}/g/${encodeURIComponent(slug)}/visitor`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ ...details, action, token }),
+      keepalive: true,
+    });
+    return res.ok ? await res.json() : null;
+  } catch {
+    return null;
   }
 }
 
@@ -336,9 +349,9 @@ export function GalleryView({ gallery, items, cover = null, store = null }) {
   const tone = groundTone(theme);
   const primary = primaryButton(theme, tone);
   const protect = gallery.downloadMode === "off";
-  const [visitor, setVisitor] = useState(null);
+  const [visitor, setVisitor] = useState(null); // { token, name, email }
   const [needsIdentity, setNeedsIdentity] = useState(false);
-  const [favorites, setFavorites] = useState(() => new Map());
+  const [favoriteIds, setFavoriteIds] = useState(() => new Set());
   const [showRequest, setShowRequest] = useState(false);
   const [requested, setRequested] = useState(false);
   const [view, setView] = useState("all");
@@ -407,34 +420,16 @@ export function GalleryView({ gallery, items, cover = null, store = null }) {
   useEffect(() => {
     let alive = true;
     const token = readVisitorToken();
-    resolveVisitor({ galleryId: gallery.id, token, projectId: gallery.projectId }).then(
-      async (resolved) => {
-        if (!alive) return;
-        setVisitor(resolved);
-        setNeedsIdentity(Boolean(gallery.requireEmail) && !resolved?.email);
-        if (resolved) {
-          recordGalleryEvent({
-            projectId: gallery.projectId,
-            galleryId: gallery.id,
-            visitorId: resolved.id,
-            kind: "view",
-          });
-          const rows = await listFavorites(gallery.id);
-          if (!alive) return;
-          setFavorites(
-            new Map(
-              (rows ?? [])
-                .filter((f) => f.visitorId === resolved.id)
-                .map((f) => [f.assetId, f.id]),
-            ),
-          );
-        }
-      },
-    );
+    visitorAction(gallery.slug, token, "hello").then((reply) => {
+      if (!alive || !reply) return;
+      setVisitor({ token, ...reply.visitor });
+      setNeedsIdentity(Boolean(gallery.requireEmail) && !reply.visitor.email);
+      setFavoriteIds(new Set(reply.favorites));
+    });
     return () => {
       alive = false;
     };
-  }, [gallery.id, gallery.projectId, gallery.requireEmail]);
+  }, [gallery.slug, gallery.requireEmail]);
 
   // "Back to top" shows once the visitor is well into the gallery.
   useEffect(() => {
@@ -444,27 +439,13 @@ export function GalleryView({ gallery, items, cover = null, store = null }) {
     return () => window.removeEventListener("scroll", onScroll);
   }, []);
 
-  const handleIdentity = useCallback(
-    async ({ name, email }) => {
-      const token = readVisitorToken();
-      const updated = await resolveVisitor({
-        galleryId: gallery.id,
-        token,
-        projectId: gallery.projectId,
-        name,
-        email,
-      });
-      if (updated) {
-        setVisitor(updated);
-        setNeedsIdentity(false);
-      } else {
-        toast.error("Couldn't save your details.");
-      }
-    },
-    [gallery.id, gallery.projectId],
-  );
+  const handleIdentity = async (details) => {
+    if (visitor && (await visitorAction(gallery.slug, visitor.token, "identify", details))) {
+      setVisitor({ ...visitor, ...details });
+      setNeedsIdentity(false);
+    } else toast.error("Couldn't save your details.");
+  };
 
-  const favoriteIds = useMemo(() => new Set(favorites.keys()), [favorites]);
   const canFavorite = gallery.allowFavorites && Boolean(visitor);
   const showingFavorites = view === "favorites" && gallery.allowFavorites;
 
@@ -480,79 +461,27 @@ export function GalleryView({ gallery, items, cover = null, store = null }) {
       ? null
       : Math.min(lightboxIndex, visibleItems.length - 1);
 
+  const setFavorite = (assetId, on) =>
+    setFavoriteIds((prev) => {
+      const next = new Set(prev);
+      if (on) next.add(assetId);
+      else next.delete(assetId);
+      return next;
+    });
+
   const handleToggleFavorite = async (asset) => {
     if (!visitor) return;
-    const existing = favorites.get(asset.id);
-    if (existing) {
-      setFavorites((prev) => {
-        const next = new Map(prev);
-        next.delete(asset.id);
-        return next;
-      });
-      const ok = await removeFavorite(existing);
-      if (ok) {
-        recordGalleryEvent({
-          projectId: gallery.projectId,
-          galleryId: gallery.id,
-          visitorId: visitor.id,
-          assetId: asset.id,
-          kind: "unfavorite",
-        });
-      } else {
-        setFavorites((prev) => new Map(prev).set(asset.id, existing));
-        toast.error("Couldn't update your favorites.");
-      }
-      return;
-    }
-
-    const optimisticId = crypto.randomUUID();
-    setFavorites((prev) => new Map(prev).set(asset.id, optimisticId));
-    const created = await addFavorite({
-      id: optimisticId,
-      projectId: gallery.projectId,
-      galleryId: gallery.id,
-      visitorId: visitor.id,
-      assetId: asset.id,
-    });
-    if (created) {
-      recordGalleryEvent({
-        projectId: gallery.projectId,
-        galleryId: gallery.id,
-        visitorId: visitor.id,
-        assetId: asset.id,
-        kind: "favorite",
-      });
-    } else {
-      setFavorites((prev) => {
-        const next = new Map(prev);
-        next.delete(asset.id);
-        return next;
-      });
-      toast.error("Couldn't save that favorite.");
-    }
+    const on = !favoriteIds.has(asset.id);
+    setFavorite(asset.id, on);
+    if (await visitorAction(gallery.slug, visitor.token, "favorite", { assetId: asset.id, on })) return;
+    setFavorite(asset.id, !on);
+    toast.error(on ? "Couldn't save that favorite." : "Couldn't update your favorites.");
   };
 
   const handleRequest = async (message) => {
     if (!visitor) return;
-    const assetIds = Array.from(favoriteIds);
-    const created = await createDownloadRequest({
-      id: crypto.randomUUID(),
-      projectId: gallery.projectId,
-      galleryId: gallery.id,
-      visitorId: visitor.id,
-      scope: assetIds.length > 0 ? "selection" : "gallery",
-      assetIds,
-      message,
-      status: "pending",
-    });
-    if (created) {
+    if (await visitorAction(gallery.slug, visitor.token, "request", { message })) {
       setRequested(true);
-      recordGalleryEvent({
-        projectId: gallery.projectId,
-        galleryId: gallery.id,
-        visitorId: visitor.id,
-        kind: "request",
-      });
       toast.success("Request sent.");
     } else {
       toast.error("Couldn't send the request.");
@@ -562,25 +491,11 @@ export function GalleryView({ gallery, items, cover = null, store = null }) {
   const handleOpen = (asset) => {
     const at = visibleItems.findIndex((row) => row.asset?.id === asset.id);
     setLightboxIndex(at < 0 ? 0 : at);
-    if (!visitor) return;
-    recordGalleryEvent({
-      projectId: gallery.projectId,
-      galleryId: gallery.id,
-      visitorId: visitor.id,
-      assetId: asset.id,
-      kind: "item_view",
-    });
+    if (visitor) visitorAction(gallery.slug, visitor.token, "item_view", { assetId: asset.id });
   };
 
   const handleDownload = (asset) => {
-    if (!visitor) return;
-    recordGalleryEvent({
-      projectId: gallery.projectId,
-      galleryId: gallery.id,
-      visitorId: visitor.id,
-      assetId: asset.id,
-      kind: "download",
-    });
+    if (visitor) visitorAction(gallery.slug, visitor.token, "download", { assetId: asset.id });
   };
 
   const handleShare = async () => {
@@ -604,7 +519,10 @@ export function GalleryView({ gallery, items, cover = null, store = null }) {
 
   const downloadHref =
     gallery.downloadMode === "open"
-      ? (asset) => `/g/${encodeURIComponent(gallery.slug)}/download/${asset.id}`
+      ? (asset) =>
+          store && sellsFile({ ...store, productsById, assetId: asset?.id })
+            ? null
+            : `${BASE_PATH}/g/${encodeURIComponent(gallery.slug)}/download/${asset.id}`
       : null;
   const handleBuy = (asset) => {
     setLightboxIndex(null);

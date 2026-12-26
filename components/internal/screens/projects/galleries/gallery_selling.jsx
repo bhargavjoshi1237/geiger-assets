@@ -278,7 +278,6 @@ export function GallerySellingSection({ projectId, commerce: rawCommerce, onChan
 
   const perAssetTemplates = products.filter((p) => p.status === "active" && ["download", "license", "print"].includes(p.kind));
   const unlockTemplates = products.filter((p) => p.status === "active" && p.kind === "unlock");
-  const provider = settings?.payments?.mode === "manual" ? "manual" : settings?.payments?.mode === "test" ? "test" : null;
   const sellingSomething = Boolean(sheet) || commerce.perAsset.enabled || commerce.unlock.enabled;
 
   if (loading) return <LoadingArea size={48} label="Loading store settings" />;
@@ -304,7 +303,7 @@ export function GallerySellingSection({ projectId, commerce: rawCommerce, onChan
                 {gallery.length} gallery-wide offer{gallery.length === 1 ? "" : "s"}
               </span>
             ) : null}
-            {provider ? <StatusPill status={provider} map={PROVIDER_META} className="text-[10px]" /> : null}
+            {settings?.payments?.mode === "manual" ? <StatusPill status="manual" map={PROVIDER_META} className="text-[10px]" /> : null}
             {!sellingSomething ? (
               <span className="text-amber-700 dark:text-amber-300">Nothing is priced yet — pick a price sheet or turn on a price below.</span>
             ) : null}

@@ -30,6 +30,8 @@ import { Textarea } from "@geiger/ui/textarea";
 import { cn } from "@/lib/utils";
 
 import {
+  DECISION_ERRORS,
+  canDecideReview,
   listReviewItems,
   listDecisions,
   setItemDecision,
@@ -160,7 +162,13 @@ function StageTimeline({ review, decisions, roles }) {
     <ol className="divide-y divide-border">
       {stages.map((stage, index) => {
         const stageDecisions = decisions.filter((d) => d.stageIndex === index);
-        const approvals = stageDecisions.filter((d) => d.decision === "approved").length;
+        // Approvals from before the last change request or reopening no longer count.
+        const roundStart = decisions
+          .filter((d) => d.decision === "changes" || d.decision === "reopened")
+          .reduce((latest, d) => (d.createdAt > latest ? d.createdAt : latest), "");
+        const approvals = new Set(
+          stageDecisions.filter((d) => d.decision === "approved" && d.createdAt > roundStart).map((d) => d.actorId),
+        ).size;
         const required = Math.max(1, Number(stage.minApprovals) || 1);
         const isCurrent = index === review.currentStage && !TERMINAL.has(review.status);
         const isDone = index < review.currentStage || review.status === "Approved";
@@ -321,7 +329,6 @@ function CommentThread({ thread, onReply, onResolve, user }) {
 
 export function ReviewDetailScreen({
   review,
-  pipeline,
   roles = [],
   user,
   onBack,
@@ -331,6 +338,7 @@ export function ReviewDetailScreen({
   const [decisions, setDecisions] = useState([]);
   const [threads, setThreads] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [canDecide, setCanDecide] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [note, setNote] = useState("");
   const [newComment, setNewComment] = useState("");
@@ -369,6 +377,18 @@ export function ReviewDetailScreen({
 
   const locked = TERMINAL.has(review?.status);
 
+  // Each stage has its own approvers, so ask again whenever the review moves.
+  useEffect(() => {
+    if (!review?.id) return undefined;
+    let alive = true;
+    canDecideReview(review.id).then((ok) => {
+      if (alive) setCanDecide(ok);
+    });
+    return () => {
+      alive = false;
+    };
+  }, [review?.id, review?.currentStage, review?.status]);
+
   const itemSummary = useMemo(() => {
     const counts = { pending: 0, approved: 0, rejected: 0, changes: 0 };
     for (const i of items) counts[i.decision] = (counts[i.decision] || 0) + 1;
@@ -406,11 +426,10 @@ export function ReviewDetailScreen({
     submitStageDecision(review, decision, {
       note: note.trim(),
       actor: user || {},
-      pipeline,
     }).then((result) => {
       setSubmitting(false);
-      if (!result) {
-        toast.error("Couldn't submit your decision.");
+      if (!result || result.error) {
+        toast.error(DECISION_ERRORS[result?.error] || "Couldn't submit your decision.");
         return;
       }
       setNote("");
@@ -421,15 +440,17 @@ export function ReviewDetailScreen({
       } else if (decision === "rejected") {
         toast.success("Review rejected.");
       } else if (decision === "changes") {
-        toast.success("Changes requested — the requester has been notified in the feed.");
-      } else {
+        toast.success("Changes requested.");
+      } else if (result.review.currentStage !== review.currentStage) {
         toast.success("Approved — moved to the next stage.");
+      } else {
+        toast.success("Approved — this stage still needs another sign-off.");
       }
     });
   };
 
   const handleReopen = () => {
-    reopenReview(review, { actor: user || {} }).then((saved) => {
+    reopenReview(review).then((saved) => {
       if (!saved) {
         toast.error("Couldn't reopen the review.");
         return;
@@ -598,7 +619,7 @@ export function ReviewDetailScreen({
                     <ItemRow
                       key={item.id}
                       item={item}
-                      disabled={locked}
+                      disabled={locked || !canDecide}
                       onDecide={handleItemDecision}
                     />
                   ))
@@ -713,7 +734,13 @@ export function ReviewDetailScreen({
               </SectionCard>
             ) : null}
 
-            {!locked ? (
+            {!locked && !canDecide ? (
+              <SectionCard title="Waiting on this stage's approvers">
+                <p className="text-sm text-text-secondary">Only the people named for this stage can decide it. You can still comment.</p>
+              </SectionCard>
+            ) : null}
+
+            {!locked && canDecide ? (
               <SectionCard
                 title={`Your decision on “${stage?.name || "this review"}”`}
                 description="Approving counts toward this stage's required sign-offs. Rejecting closes the review."

@@ -20,6 +20,7 @@ import {
   createRelationship,
   deleteRelationship,
   listVersions,
+  RESTORE_ERRORS,
   restoreVersion,
 } from "@/lib/supabase/assets";
 import { getDeliverySettings } from "@/lib/supabase/delivery";
@@ -208,16 +209,28 @@ export function AssetEditScreen({ assetId, onBack, onUpdate }) {
     }
   };
 
+  // The file changed under the form: take its new details, keep unsaved edits.
+  const reloadFile = async () => {
+    const [fresh, vers] = await Promise.all([getAsset(assetId), listVersions(assetId)]);
+    if (vers) setVersions(vers);
+    if (fresh) {
+      setAsset(fresh);
+      setForm((f) => ({ ...fresh, ...pickEditable(f) }));
+      onUpdate?.(fresh);
+    }
+  };
+
   const handleRestoreVersion = async (versionId) => {
     const prev = versions;
     setVersions((rows) => rows.map((v) => ({ ...v, isCurrent: v.id === versionId })));
-    const ok = await restoreVersion(assetId, versionId);
-    if (!ok) {
+    const problem = await restoreVersion(versionId);
+    if (problem) {
       setVersions(prev);
-      toast.error("Couldn't restore that version on the server.");
-    } else {
-      toast.success("Version restored.");
+      toast.error(RESTORE_ERRORS[problem] || "Couldn't restore that version on the server.");
+      return;
     }
+    await reloadFile();
+    toast.success("Version restored.");
   };
 
   const handleReplaceFile = async (file) => {
@@ -247,14 +260,7 @@ export function AssetEditScreen({ assetId, onBack, onUpdate }) {
       toast.error(UPLOAD_ERROR_MESSAGES[failure] || `Couldn't replace ${file.name || "the file"}.`);
       return;
     }
-    const [fresh, vers] = await Promise.all([getAsset(assetId), listVersions(assetId)]);
-    setVersions(vers ?? []);
-    if (fresh) {
-      setAsset(fresh);
-
-      setForm((f) => ({ ...fresh, ...pickEditable(f) }));
-      onUpdate?.(fresh);
-    }
+    await reloadFile();
     toast.success("File replaced — a new version was recorded.");
   };
 

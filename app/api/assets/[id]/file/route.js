@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { requireProjectAccess } from "@/lib/storage/auth";
+import { assetDownloadResponse } from "@/lib/storage/download_response";
 import { getAssetRow, proxyStreamResponse, isStorageConfigured } from "@/lib/storage/service";
 import { backendForRef, refFromAssetRow } from "@/lib/storage/backends/index.js";
 import { logFileDelivery } from "@/lib/storage/delivery_log";
@@ -27,6 +28,14 @@ export async function GET(request, { params }) {
   const filename = row.original_filename || row.name;
   const ref = refFromAssetRow(row) || { backend: "s3", key: row.storage_key };
   const backend = backendForRef(ref);
+
+  const format = searchParams.get("format");
+  if (download && format) {
+    if (!["jpg", "png", "webp"].includes(format)) return NextResponse.json({ error: "unsupported_format" }, { status: 400 });
+    const res = await assetDownloadResponse(row, { format, request, strict: true });
+    if (res.status < 400) await bumpDownloads(id, row.downloads);
+    return res;
+  }
 
   // In-app editors read pixels back from a canvas, which needs the bytes on
   // this origin — a redirect to the storage backend would taint it.

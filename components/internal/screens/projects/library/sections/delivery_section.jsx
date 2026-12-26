@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import { Check, Copy, FlaskConical, Lock } from "lucide-react";
 
 import { Button } from "@geiger/ui/button";
@@ -16,6 +16,7 @@ import { Switch } from "@geiger/ui/switch";
 import { EmptyState, Field, SectionCard, SettingRow, SettingsList } from "@/components/internal/shared/screen_kit";
 import { useCopied } from "@/lib/use-copied";
 import { deliveryHref, deliveryUrl } from "@/lib/delivery/url";
+import { getDeliveryBlock } from "@/lib/supabase/delivery";
 
 const CROP_OPTIONS = [
   { value: "fill", label: "Fill" },
@@ -53,6 +54,13 @@ const EFFECT_OPTIONS = [
 ];
 
 
+const BLOCKED_BECAUSE = {
+  for_sale: "This file is for sale in a gallery, so its /d/ address stays closed.",
+  locked: "This file is on a members-only or paid post, or in a direct message, so its /d/ address stays closed.",
+  unconfirmed:
+    "Delivery came on by itself when this file was uploaded, and a page now shows the file without offering it as a download. To open its /d/ address, turn delivery off, save, then turn it on again.",
+};
+
 // `asset` is the in-progress form; `saved` is what the server currently holds.
 // The toggle follows the form, but /d/ only serves once delivery_enabled has
 // actually been persisted, so the preview has to follow `saved` or it renders
@@ -65,10 +73,23 @@ export function DeliverySection({ asset, saved, transformsEnabled = false, onPat
   const [quality, setQuality] = useState("auto");
   const [effect, setEffect] = useState("");
   const [copied, flashCopied] = useCopied(2000);
+  const [block, setBlock] = useState(null);
 
   const patch = onPatch || (() => {});
   const enabled = Boolean(asset?.deliveryEnabled);
   const live = Boolean((saved ?? asset)?.deliveryEnabled);
+  const assetId = asset?.id;
+
+  useEffect(() => {
+    if (!live) return undefined;
+    let alive = true;
+    getDeliveryBlock(assetId).then((reason) => {
+      if (alive) setBlock(reason);
+    });
+    return () => {
+      alive = false;
+    };
+  }, [assetId, live]);
 
   const transform = useMemo(() => {
     const parts = [];
@@ -111,6 +132,9 @@ export function DeliverySection({ asset, saved, transformsEnabled = false, onPat
             }
           />
         </SettingsList>
+        {live && BLOCKED_BECAUSE[block] ? (
+          <p className="mt-3 text-sm text-amber-700 dark:text-amber-400">{BLOCKED_BECAUSE[block]}</p>
+        ) : null}
       </SectionCard>
 
       <SectionCard
@@ -131,6 +155,8 @@ export function DeliverySection({ asset, saved, transformsEnabled = false, onPat
             description="Delivery is on in this form but not saved yet, so /d/ URLs still 404. Save the asset to preview transforms."
             className="py-8"
           />
+        ) : BLOCKED_BECAUSE[block] ? (
+          <EmptyState icon={Lock} title="Not served publicly" description={BLOCKED_BECAUSE[block]} className="py-8" />
         ) : !hasFile ? (
           <EmptyState
             icon={FlaskConical}

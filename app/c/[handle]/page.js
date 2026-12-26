@@ -10,7 +10,7 @@ import {
   loadFeed,
   loadViewer,
   markSeen,
-  paymentProviderName,
+  paymentsAvailable,
   previewViewer,
 } from "@/lib/creator/server";
 import { requireProjectAccess } from "@/lib/storage/auth";
@@ -54,7 +54,7 @@ export default async function CreatorRoute({ params, searchParams }) {
       viewer={clientViewer(viewer)}
       feed={feed}
       bundles={bundles}
-      provider={paymentProviderName()}
+      paymentsAvailable={paymentsAvailable()}
       initialTab={tab}
       initialPromo={typeof promo === "string" ? promo.slice(0, 64) : ""}
       initialPost={typeof post === "string" ? post : ""}

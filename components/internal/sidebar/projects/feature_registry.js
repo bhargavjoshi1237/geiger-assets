@@ -165,50 +165,29 @@ export const featureDomains = [
       feature("Images", Image, "Manage photography, graphics, illustrations, and raster media.", [
         "Image preview",
         "RAW image support",
-        "Color profile metadata",
         "Dimensions and orientation",
-        "Focal points",
-        "High-resolution zoom",
       ]),
-      feature("Video & Transcripts", Film, "Manage video masters, clips, subtitles, and transcripts.", [
-        "Streaming video preview",
+      feature("Video & Transcripts", Film, "Watch and manage the videos in a project.", [
+        "Video preview",
         "Video thumbnails",
-        "Storyboard view",
-        "Speech-to-text",
-        "Captions and subtitles",
-        "Frame-specific comments",
+        "Formats and sizes",
       ]),
       feature("Audio", Music, "Manage audio recordings, music, and spoken media.", [
         "Audio playback",
-        "Waveform preview",
-        "Audio metadata",
-        "Speech-to-text",
-        "Audio clipping",
-        "Transcript search",
+        "Formats and sizes",
       ]),
-      feature("Documents & OCR", FileText, "Preview and search office documents, PDFs, and presentations.", [
+      feature("Documents & OCR", FileText, "Preview and manage documents and PDFs.", [
         "PDF preview",
-        "Document preview",
-        "Presentation preview",
-        "Page thumbnails",
-        "OCR extraction",
-        "Page extraction",
+        "Formats and sizes",
       ]),
       feature("Design & Raw Files", File, "Store editable design sources and production originals.", [
-        "PSD and Illustrator previews",
-        "Figma and Sketch references",
+        "Design sources",
         "Camera RAW files",
-        "Font previews",
-        "Source and export relationships",
-        "Design metadata",
+        "Font files",
       ]),
-      feature("3D & Immersive", Boxes, "Review 3D models and immersive media.", [
-        "Interactive 3D preview",
-        "Rotate and zoom",
-        "3D thumbnails",
-        "Model metadata",
-        "AR preview",
-        "Immersive media support",
+      feature("3D & Immersive", Boxes, "Store 3D models and immersive media.", [
+        "3D model files",
+        "Formats and sizes",
       ]),
       feature("Image Editing", WandSparkles, "Create delivery-ready image variations.", [
         "Crop, resize, and rotate",
@@ -218,21 +197,9 @@ export const featureDomains = [
         "Watermarks and overlays",
         "Smart crop",
       ]),
-      feature("Video Processing", RefreshCw, "Generate optimized video variants.", [
-        "Video trimming",
-        "Clip creation",
-        "Transcoding",
-        "Poster frames",
-        "Adaptive streaming",
-        "Format conversion",
+      feature("Video Processing", RefreshCw, "Trim and convert videos. Not available yet.", [
       ]),
-      feature("Renditions & Formats", FileOutput, "Generate reusable output formats from source assets.", [
-        "Automated renditions",
-        "Preset downloads",
-        "Format conversion",
-        "Compression",
-        "Quality optimization",
-        "Responsive image sets",
+      feature("Renditions & Formats", FileOutput, "Saved sets of sizes and formats. Not available yet.", [
       ]),
     ],
   },
@@ -390,13 +357,7 @@ export const featureDomains = [
         "Download requests",
         "Visitor analytics",
       ], "In progress"),
-      feature("Gallery Domains", Globe, "Host galleries on branded domains.", [
-        "Custom domains",
-        "Subdomains",
-        "SSL",
-        "SEO metadata",
-        "Social previews",
-        "Domain verification",
+      feature("Gallery Domains", Globe, "Host galleries on branded domains. Not available yet.", [
       ], "In progress"),
       feature("Storefront", Store, "Enable shopping and licensing from gallery pages.", [
         "Selling galleries",

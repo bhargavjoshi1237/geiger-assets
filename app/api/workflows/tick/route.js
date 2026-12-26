@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { createServerSupabase } from "@/lib/supabase/server";
+import { createServiceSupabase } from "@/lib/supabase/server";
 import { storageAuth } from "@/lib/storage/auth";
 import { resumeDueRuns, scanExpiringLicenses } from "@/lib/workflows/engine";
 import { retryDueWebhooks } from "@/lib/webhooks/deliver";
@@ -17,7 +17,7 @@ async function authorize(request) {
     if (header !== `Bearer ${secret}`) {
       return { response: NextResponse.json({ error: "unauthorized" }, { status: 401 }) };
     }
-    return { supabase: await createServerSupabase() };
+    return { supabase: await createServiceSupabase() };
   }
   return storageAuth();
 }

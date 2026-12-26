@@ -1,20 +1,14 @@
 import { NextResponse } from "next/server";
 
-import {
-  loadGalleryBySlug,
-  passwordMatches,
-  unlockCookieName,
-} from "@/lib/supabase/gallery_server";
+import { openGallery } from "@/lib/supabase/gallery_server";
+import { PASSWORD_STATUS, rememberUnlock, tryPagePassword } from "@/lib/supabase/page_access";
 
 /**
  * Password check for a protected gallery.
  *
- * The compare happens here rather than in the browser, so the stored password
- * never travels to the client. A match sets an httpOnly cookie that the page's
- * server-side access check reads on the next request.
- *
- * Note: passwords are stored in plaintext today (see the galleries migration).
- * Hash them before treating this as real protection.
+ * The compare happens on the server, so the stored password never travels to
+ * the client. A match sets a signed httpOnly cookie that every route under
+ * /g/<slug> checks on the next request. Wrong tries are limited.
  */
 export async function POST(request, { params }) {
   const { slug } = await params;
@@ -25,21 +19,14 @@ export async function POST(request, { params }) {
     return NextResponse.json({ error: "Bad request" }, { status: 400 });
   }
 
-  const resolved = await loadGalleryBySlug(slug);
-  const gallery = resolved?.gallery;
-  if (!gallery) return NextResponse.json({ error: "Not found" }, { status: 404 });
-
-  if (!passwordMatches(resolved.passwordHash, password)) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  const opened = await openGallery(slug);
+  if (!opened || (opened.problem && opened.problem !== "password")) {
+    return NextResponse.json({ error: "Not found" }, { status: 404 });
   }
+  if (!opened.problem) return NextResponse.json({ ok: true });
 
-  const response = NextResponse.json({ ok: true });
-  response.cookies.set(unlockCookieName(gallery.id), "1", {
-    httpOnly: true,
-    sameSite: "lax",
-    secure: process.env.NODE_ENV === "production",
-    path: "/",
-    maxAge: 60 * 60 * 12,
-  });
-  return response;
+  const { gallery, passwordHash } = opened;
+  const outcome = await tryPagePassword({ kind: "gallery", id: gallery.id, passwordHash, attempt: password, request });
+  if (outcome !== "ok") return NextResponse.json({ error: outcome }, { status: PASSWORD_STATUS[outcome] });
+  return rememberUnlock(NextResponse.json({ ok: true }), "gallery", gallery.id, passwordHash);
 }

@@ -1,5 +1,4 @@
 import { notFound } from "next/navigation";
-import { cookies } from "next/headers";
 
 import { GalleryView } from "@/components/internal/screens/projects/galleries/public/gallery_view";
 import { GalleryPasswordForm } from "@/components/internal/screens/projects/galleries/public/gallery_password_form";
@@ -8,7 +7,7 @@ import {
   loadGalleryAssets,
   loadGalleryBySlug,
   loadGalleryCover,
-  unlockCookieName,
+  openGallery,
 } from "@/lib/supabase/gallery_server";
 import { loadGalleryStore } from "@/lib/commerce/server";
 
@@ -22,16 +21,12 @@ import { loadGalleryStore } from "@/lib/commerce/server";
  */
 export default async function GalleryPage({ params }) {
   const { slug } = await params;
-  const resolved = await loadGalleryBySlug(slug);
-  const gallery = resolved?.gallery;
-  if (!gallery) notFound();
-
-  const jar = await cookies();
-  const unlocked = jar.get(unlockCookieName(gallery.id))?.value === "1";
-  const problem = accessProblem(gallery, { unlocked });
+  const opened = await openGallery(slug);
+  if (!opened) notFound();
+  const { gallery, problem } = opened;
 
   if (problem === "password") {
-    return <GalleryPasswordForm slug={slug} name={gallery.name} />;
+    return <GalleryPasswordForm path={`/g/${encodeURIComponent(slug)}`} name={gallery.name} />;
   }
   // Private, unpublished and expired galleries are indistinguishable from a
   // missing one, so a guessed slug reveals nothing about what exists.
@@ -46,13 +41,14 @@ export async function generateMetadata({ params }) {
   const { slug } = await params;
   const resolved = await loadGalleryBySlug(slug);
   const gallery = resolved?.gallery;
-  if (!gallery) return { title: "Gallery not found" };
+  const problem = accessProblem(gallery);
+  if (problem && problem !== "password") return { title: "Gallery not found" };
 
   const indexable = gallery.visibility === "public" && gallery.status === "published";
   // Share previews fall back to the cover, but only for a gallery a visitor
   // could actually open — a gated one mustn't leak its contents in the card.
   const cover =
-    !gallery.seo?.ogImage && !accessProblem(gallery, { unlocked: false })
+    !gallery.seo?.ogImage && !problem
       ? await loadGalleryCover(gallery)
       : null;
   const ogImage = gallery.seo?.ogImage || cover?.thumbnailUrl || null;

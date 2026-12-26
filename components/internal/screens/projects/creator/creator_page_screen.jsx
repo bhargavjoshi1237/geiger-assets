@@ -28,6 +28,7 @@ import {
 } from "@/lib/supabase/creator";
 import { getUser } from "@/lib/supabase/user";
 import { defaultPageConfig, normalizePageConfig, pageAssetIds } from "@/lib/creator/page_config";
+import { appOrigin } from "@/lib/share";
 import { cn } from "@/lib/utils";
 import { centsToDollars, parseDollarsToCents } from "./constants";
 import { SectionsPanel } from "./page_builder/sections_panel";
@@ -123,7 +124,7 @@ export function CreatorPageScreen({ projectId }) {
     let alive = true;
     Promise.all([getCreatorProfile(projectId), listAssets(projectId), listTiers(projectId), listPpvPosts(projectId)]).then(([p, a, t, posts]) => {
       if (!alive) return;
-      setOrigin(`${window.location.origin}${BASE}`);
+      setOrigin(appOrigin());
       setAssets((a || []).filter((x) => x.type === "image" || x.type === "video"));
       setTiers((t || []).filter((x) => x.isActive).sort((x, y) => x.position - y.position));
       setPosts(posts || []);

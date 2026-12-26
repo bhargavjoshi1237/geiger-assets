@@ -6,12 +6,19 @@ import { Lock } from "lucide-react";
 import { Button } from "@geiger/ui/button";
 import { Input } from "@geiger/ui/input";
 
+const BASE = process.env.NEXT_PUBLIC_BASE_PATH || "";
+
+const PROBLEM = {
+  401: "That password didn't work.",
+  429: "Too many tries. Wait 15 minutes, then try again.",
+};
+
 /**
- * Password gate for a protected gallery. The value is POSTed to the unlock
- * route, which compares it server-side and sets an httpOnly cookie — the page's
+ * Password gate for a protected gallery or shared link. The value is POSTed to
+ * the `path`'s unlock route, which compares it server-side and sets an httpOnly cookie — the page's
  * contents are never sent to the browser until that cookie exists.
  */
-export function GalleryPasswordForm({ slug, name }) {
+export function GalleryPasswordForm({ path, name, noun = "gallery" }) {
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
@@ -22,7 +29,7 @@ export function GalleryPasswordForm({ slug, name }) {
     setBusy(true);
     setError("");
     try {
-      const res = await fetch(`/g/${slug}/unlock`, {
+      const res = await fetch(`${BASE}${path}/unlock`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ password }),
@@ -32,7 +39,7 @@ export function GalleryPasswordForm({ slug, name }) {
         window.location.reload();
         return;
       }
-      setError(res.status === 401 ? "That password didn't work." : "Something went wrong.");
+      setError(PROBLEM[res.status] || "Something went wrong. Try again in a moment.");
     } catch {
       setError("Couldn't reach the server.");
     }
@@ -48,9 +55,9 @@ export function GalleryPasswordForm({ slug, name }) {
         <div className="flex h-10 w-10 items-center justify-center rounded-lg border border-border bg-surface-card">
           <Lock className="h-4 w-4 text-text-secondary" />
         </div>
-        <h1 className="mt-4 text-lg font-semibold text-foreground">{name || "Protected gallery"}</h1>
+        <h1 className="mt-4 text-lg font-semibold text-foreground">{name || `Protected ${noun}`}</h1>
         <p className="mt-1 text-sm text-muted-foreground">
-          This gallery is password protected. Enter it to continue.
+          This {noun} is password protected. Enter the password to continue.
         </p>
 
         <label htmlFor="gallery-password" className="sr-only">
@@ -72,7 +79,7 @@ export function GalleryPasswordForm({ slug, name }) {
           className="mt-4 w-full bg-primary text-primary-foreground hover:bg-primary/90"
           disabled={busy || !password}
         >
-          {busy ? "Checking…" : "Open gallery"}
+          {busy ? "Checking…" : `Open ${noun}`}
         </Button>
       </form>
     </div>

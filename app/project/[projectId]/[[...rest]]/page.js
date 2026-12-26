@@ -7,7 +7,7 @@ import { LoadingArea } from "@geiger/ui";
 import { WorkspaceScreen } from "@/components/internal/workspace/workspace_screen";
 import { useProject, pickDefaultProjectId } from "@/context/project-context";
 import { useWorkspaceUrl } from "@/lib/hooks/use-workspace-url";
-import { goToSuiteLogin } from "@/lib/workspace/suite_session";
+import { NoProject } from "@/components/internal/workspace/no_project";
 import { isReservedSegment } from "@/lib/workspace/reserved";
 
 function ScreenArea() {
@@ -16,11 +16,7 @@ function ScreenArea() {
   const { project, projects, loading, urlProjectId } = useProject();
 
   useEffect(() => {
-    if (loading) return;
-    if (projects.length === 0) {
-      goToSuiteLogin();
-      return;
-    }
+    if (loading || projects.length === 0) return;
     if (!project) {
       const fallback = pickDefaultProjectId(projects);
       if (fallback) router.replace(`/project/${fallback}`);
@@ -29,6 +25,7 @@ function ScreenArea() {
     if (project.id !== urlProjectId) router.replace(`/project/${project.id}`);
   }, [loading, project, projects, urlProjectId, router]);
 
+  if (!loading && projects.length === 0) return <NoProject />;
   if (loading || !project) return <LoadingArea size={72} label="Loading workspace" />;
 
   return (

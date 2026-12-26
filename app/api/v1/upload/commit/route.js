@@ -36,6 +36,9 @@ export async function POST(request) {
   if (result.error === "not_found") return apiError("not_found", "Upload target not found.", 404);
   if (result.error === "too_large") return apiError("too_large", "File exceeds the size limit.", 413);
   if (result.error === "type_mismatch") return apiError("type_mismatch", "File contents do not match its declared type.", 422);
+  if (result.error === "version_locked") {
+    return apiError("version_locked", "This asset was approved and is locked. Reopen its review to replace the file.", 423);
+  }
   if (result.error) return apiError("bad_request", "Could not commit the upload.", 400);
   return ok(result, { status: 201 });
 }

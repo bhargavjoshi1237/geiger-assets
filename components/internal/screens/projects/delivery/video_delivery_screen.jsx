@@ -119,7 +119,7 @@ function LadderEditor({ ladder, setLadder }) {
         </Button>
       </div>
       <p className="text-[11px] text-text-tertiary">
-        Rungs describe the stream — generating them stays in Video Processing.
+        Rungs describe files you have prepared yourself. Converting videos isn&apos;t available yet.
       </p>
     </div>
   );
@@ -545,7 +545,7 @@ export function VideoDeliveryScreen({ projectId }) {
           {openAsset ? (
             <SectionCard
               title={openAsset.name}
-              description="Delivery state — transcoding itself stays in Video Processing."
+              description="Delivery state. Assets serves videos as uploaded and can't convert them yet."
             >
               <DeliveryPanel
                 asset={openAsset}
