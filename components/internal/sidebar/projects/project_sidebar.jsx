@@ -65,7 +65,13 @@ function resolveSubItems(item) {
 }
 
 export function ProjectSidebar({ activeTab = "Overview", onTabChange = () => {} }) {
-  const { toggleSidebar } = useSidebar();
+  const { toggleSidebar, setOpenMobile } = useSidebar();
+
+  // The frame stays mounted between tabs, so the phone menu has to be closed here.
+  const openTab = (title) => {
+    setOpenMobile(false);
+    onTabChange(title);
+  };
   const [expandedItems, setExpandedItems] = useState({});
   const projectNav = useVisibleProjectNav();
 
@@ -106,12 +112,12 @@ export function ProjectSidebar({ activeTab = "Overview", onTabChange = () => {} 
                       activeSubTab={activeTab}
                       onClick={(tabTitle) => {
                         if (tabTitle && typeof tabTitle === "string") {
-                          onTabChange(tabTitle);
+                          openTab(tabTitle);
                         } else if (itemSubItems) {
                           toggleExpand(item.title);
                         } else {
                           setExpandedItems({});
-                          onTabChange(item.title);
+                          openTab(item.title);
                         }
                       }}
                       badge={
