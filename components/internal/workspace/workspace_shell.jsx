@@ -10,6 +10,7 @@ import { ProjectSidebar } from "@/components/internal/sidebar/projects/project_s
 import { settingsNav } from "@/components/internal/sidebar/projects/sidebar_data";
 import { NotificationsDropdown } from "@/components/internal/topbar/dialogue/notifications_dropdown";
 import { ProfileDropdown } from "@/components/internal/topbar/dialogue/profile_dropdown";
+import { SupabaseActivityLine } from "@/components/internal/topbar/supabase_activity_line";
 import { useWorkspaceUrl } from "@/lib/hooks/use-workspace-url";
 import { useVisibleProjectNav } from "@/lib/hooks/use-visible-project-nav";
 
@@ -32,12 +33,18 @@ function buildSearchNav(projectNav) {
 }
 
 export function WorkspaceShell({ children }) {
-  const { tab, setTab } = useWorkspaceUrl();
+  const { projectId, tab, setTab } = useWorkspaceUrl();
+  const mainRef = React.useRef(null);
   const projectNav = useVisibleProjectNav();
   const searchNav = React.useMemo(
     () => buildSearchNav(projectNav),
     [projectNav],
   );
+
+  // The scroll area outlives the screens in it, so each tab starts from the top.
+  React.useLayoutEffect(() => {
+    if (mainRef.current) mainRef.current.scrollTop = 0;
+  }, [projectId, tab]);
 
   const handleSearchSelect = React.useCallback(
     (item) => {
@@ -56,7 +63,7 @@ export function WorkspaceShell({ children }) {
           label="Assets"
           logoSrc={`${basePath}/logo1.svg`}
           homeHref={basePath || "/"}
-          searchPlaceholder="Search project..."
+          searchPlaceholder="Search Assets…"
           searchNav={searchNav}
           onSearchSelect={handleSearchSelect}
           searchRecentsKey="geiger-assets:palette:recents"
@@ -73,12 +80,13 @@ export function WorkspaceShell({ children }) {
             </NotificationsDropdown>
           }
           profile={<ProfileDropdown />}
+          activity={<SupabaseActivityLine />}
         />
         <div className="relative flex flex-1 overflow-hidden">
           <ProjectSidebar activeTab={tab} onTabChange={setTab} />
           <SidebarInset className="relative flex h-full min-w-0 flex-1 flex-col overflow-hidden border-none bg-transparent">
             <div className="pointer-events-none absolute right-0 top-0 h-[300px] w-[500px] rounded-full bg-white/[0.02] blur-[120px]" />
-            <main className="relative z-10 w-full min-w-0 flex-1 overflow-y-auto px-2 py-3 [-ms-overflow-style:none] [scrollbar-width:none] sm:px-3 sm:py-4 md:p-8 [&::-webkit-scrollbar]:hidden">
+            <main ref={mainRef} className="relative z-10 w-full min-w-0 flex-1 overflow-y-auto px-2 py-3 [-ms-overflow-style:none] [scrollbar-width:none] sm:px-3 sm:py-4 md:p-8 [&::-webkit-scrollbar]:hidden">
               {children}
             </main>
           </SidebarInset>

@@ -5,10 +5,11 @@
 // links, licences) plus the project's storage quota. There is no dashboard
 // rollup table; widgets fall back to an empty message when a source has no rows.
 
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import {
   ArrowUpRight,
   ChevronRight,
+  CloudOff,
   Clock3,
   Database,
   Files,
@@ -45,14 +46,12 @@ import { cn } from "@/lib/utils";
 import {
   DataTable,
   EmptyState,
-  LoadingArea,
   RollingNumber,
   StatsBar,
   StatusPill,
 } from "@/components/internal/shared/screen_kit";
 import { MainScreenWrapper } from "@/components/internal/shared/screen_wrappers";
 import { FilterDropdown } from "@/components/internal/shared/filter_dropdown";
-import { useModuleRows } from "@/components/internal/shared/module_kit";
 import { useProjectSettings } from "@/components/internal/screens/projects/settings/settings_kit";
 import { VISIBILITY_META } from "@/components/internal/screens/projects/collections/constants";
 import { isExpiringSoon } from "@/components/internal/screens/projects/collaboration/constants";
@@ -83,6 +82,20 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 const GB = 1024 ** 3;
 const OPEN_REVIEW_STATUSES = new Set(["Pending", "In Review"]);
 const LICENSE_WINDOW_DAYS = 30;
+
+// What the overview reads, all in one go; each returns null when it couldn't be read.
+const SOURCES = {
+  assets: listAssets,
+  collections: listCollections,
+  daily: listDeliveryDaily,
+  reviews: listReviews,
+  duplicates: listGroups,
+  links: listShareLinks,
+  licenses: listLicenses,
+};
+const SOURCE_KEYS = Object.keys(SOURCES);
+const EMPTY_ROWS = Object.fromEntries(SOURCE_KEYS.map((key) => [key, []]));
+const EMPTY_RINGS = [0, 1, 2, 3].map((n) => ({ country: String(n), requests: 0, share: 0 }));
 
 const ACTIVITY_OPTIONS = [
   { value: "uploads", label: "Uploads" },
@@ -184,7 +197,7 @@ function WidgetEmpty({ children }) {
   );
 }
 
-function ActivityTrendWidget({ series }) {
+function ActivityTrendWidget({ pending, series }) {
   const [metric, setMetric] = useState("uploads");
   const selected = ACTIVITY_OPTIONS.find((option) => option.value === metric) || ACTIVITY_OPTIONS[0];
   const data = series.map((month) => ({ month: month.label, value: month[metric] }));
@@ -204,7 +217,8 @@ function ActivityTrendWidget({ series }) {
           />
         }
       />
-      {hasData ? (
+      {/* Mid-load the line sits flat at zero and rises once the figures land. */}
+      {hasData || pending ? (
         <div className="mt-3 min-h-0 flex-1">
           <ChartContainer
             config={{ value: { label: selected.label, color: CHART_COLORS.ink } }}
@@ -251,7 +265,7 @@ function ActivityTrendWidget({ series }) {
   );
 }
 
-function FileMixWidget({ mix }) {
+function FileMixWidget({ pending, mix }) {
   const [selectedType, setSelectedType] = useState(null);
   const total = sum(mix, (item) => item.value);
   const data = mix.map((item, index) => ({
@@ -316,6 +330,15 @@ function FileMixWidget({ mix }) {
             ))}
           </div>
         </>
+      ) : pending ? (
+        // A donut has no zero shape, so mid-load an empty ring holds its place.
+        <div className="relative mt-3 flex min-h-0 flex-1 items-center justify-center">
+          <div className="h-[156px] w-[156px] rounded-full border-[34px] border-border" />
+          <div className="pointer-events-none absolute left-1/2 top-1/2 flex -translate-x-1/2 -translate-y-1/2 flex-col items-center">
+            <span className="text-3xl font-bold leading-none text-foreground">0</span>
+            <span className="mt-1 text-xs font-medium text-muted-foreground">Files</span>
+          </div>
+        </div>
       ) : (
         <WidgetEmpty>Upload assets to see the mix.</WidgetEmpty>
       )}
@@ -323,7 +346,7 @@ function FileMixWidget({ mix }) {
   );
 }
 
-function TrafficWidget({ countries }) {
+function TrafficWidget({ pending, countries }) {
   const total = sum(countries, (item) => item.requests);
   const max = Math.max(1, ...countries.map((item) => item.requests));
   const data = countries.map((item, index) => ({
@@ -345,7 +368,7 @@ function TrafficWidget({ countries }) {
           </div>
         }
       />
-      {data.length ? (
+      {data.length || pending ? (
         <>
           <div className="mt-4 min-h-0 flex-1">
             <ChartContainer
@@ -353,7 +376,7 @@ function TrafficWidget({ countries }) {
               className="mx-auto aspect-square h-full max-h-[175px]"
             >
               <RadialBarChart
-                data={data}
+                data={data.length ? data : EMPTY_RINGS}
                 innerRadius={24}
                 outerRadius={82}
                 startAngle={90}
@@ -384,7 +407,8 @@ function TrafficWidget({ countries }) {
                 <RadialBar
                   dataKey="share"
                   nameKey="country"
-                  background={{ fill: CHART_COLORS.track }}
+                  // Tracks match the card and would cover the grid, which is all there is to see mid-load.
+                  background={data.length ? { fill: CHART_COLORS.track } : false}
                   cornerRadius={8}
                   isAnimationActive
                 />
@@ -524,7 +548,7 @@ const TOP_COLLECTION_COLUMNS = [
   },
 ];
 
-function TopCollectionsTable({ collections, onOpen }) {
+function TopCollectionsTable({ pending, collections, onOpen }) {
   return (
     <div className="flex flex-col gap-4">
       <div>
@@ -535,26 +559,29 @@ function TopCollectionsTable({ collections, onOpen }) {
         data={collections}
         getRowKey={(collection) => collection.id}
         onRowClick={onOpen}
+        // Mid-load the table keeps its header rather than saying there are no collections.
         empty={
-          <div className="rounded-xl border border-border bg-surface-subtle">
-            <EmptyState
-              icon={Layers}
-              title="No collections yet"
-              description="Group assets into collections to see them ranked here."
-              action={
-                <Button variant="outline" onClick={onOpen}>
-                  Open Collections
-                </Button>
-              }
-            />
-          </div>
+          pending ? null : (
+            <div className="rounded-xl border border-border bg-surface-subtle">
+              <EmptyState
+                icon={Layers}
+                title="No collections yet"
+                description="Group assets into collections to see them ranked here."
+                action={
+                  <Button variant="outline" onClick={onOpen}>
+                    Open Collections
+                  </Button>
+                }
+              />
+            </div>
+          )
         }
       />
     </div>
   );
 }
 
-function WorkflowAttention({ items, onOpen }) {
+function WorkflowAttention({ pending, items, onOpen }) {
   const sorted = [...items].sort(
     (a, b) => URGENCY_ORDER.indexOf(a.urgency) - URGENCY_ORDER.indexOf(b.urgency),
   );
@@ -567,7 +594,7 @@ function WorkflowAttention({ items, onOpen }) {
         subtitle="The next actions that will keep the library clean and usable."
         action={
           <span className="shrink-0 rounded-md border border-border bg-surface-card px-2 py-0.5 text-[10px] font-medium text-muted-foreground">
-            {open ? `${open} need attention` : "All clear"}
+            {open || pending ? `${open} need attention` : "All clear"}
           </span>
         }
       />
@@ -607,27 +634,37 @@ function WorkflowAttention({ items, onOpen }) {
 export function HomeScreen({ projectId }) {
   const { setTab } = useWorkspaceUrl();
   const { settings, loading: settingsLoading } = useProjectSettings(projectId);
-  const [assets, , assetsLoading] = useModuleRows(listAssets, projectId);
-  const [collections, , collectionsLoading] = useModuleRows(listCollections, projectId);
-  const [daily, , dailyLoading] = useModuleRows(listDeliveryDaily, projectId);
-  const [reviews, , reviewsLoading] = useModuleRows(listReviews, projectId);
-  const [duplicates, , duplicatesLoading] = useModuleRows(listGroups, projectId);
-  const [links, , linksLoading] = useModuleRows(listShareLinks, projectId);
-  const [licenses, , licensesLoading] = useModuleRows(listLicenses, projectId);
+  const [{ rows, loading, failed }, setState] = useState({ rows: EMPTY_ROWS, loading: true, failed: false });
+  const [attempt, setAttempt] = useState(0);
   // Frozen at mount so the 30-day windows don't shift between renders.
   const [now] = useState(() => Date.now());
 
-  const loading =
-    settingsLoading ||
-    assetsLoading ||
-    collectionsLoading ||
-    dailyLoading ||
-    reviewsLoading ||
-    duplicatesLoading ||
-    linksLoading ||
-    licensesLoading;
+  useEffect(() => {
+    let alive = true;
+    Promise.all(SOURCE_KEYS.map((key) => SOURCES[key](projectId))).then((results) => {
+      if (!alive) return;
+      setState({
+        rows: Object.fromEntries(SOURCE_KEYS.map((key, i) => [key, results[i] ?? []])),
+        loading: false,
+        failed: results.some((result) => result === null),
+      });
+    });
+    return () => {
+      alive = false;
+    };
+  }, [projectId, attempt]);
+
+  const retry = () => {
+    setState((prev) => ({ ...prev, loading: true, failed: false }));
+    setAttempt((n) => n + 1);
+  };
+
+  // No loader: the page lays out at zero and fills in once the rows land, as the events overview does.
+  // Widgets are told the figures aren't in yet, so none claims there is nothing to show.
+  const pending = loading || settingsLoading || failed;
 
   const dashboard = useMemo(() => {
+    const { assets, collections, daily, reviews, duplicates, links, licenses } = rows;
     const monthAgo = now - 30 * DAY_MS;
     const twoMonthsAgo = now - 60 * DAY_MS;
 
@@ -781,9 +818,9 @@ export function HomeScreen({ projectId }) {
     attention.push({
       key: "storage",
       label: "Storage available",
-      hint: quotaBytes ? `Of the ${settings.storageQuotaGb} GB quota` : "No quota set",
+      hint: pending ? "Of the project quota" : quotaBytes ? `Of the ${settings.storageQuotaGb} GB quota` : "No quota set",
       count: 0,
-      value: quotaBytes ? formatBytes(Math.max(0, quotaBytes - storageBytes)) : "—",
+      value: quotaBytes && !pending ? formatBytes(Math.max(0, quotaBytes - storageBytes)) : "—",
       icon: Database,
       urgency: quotaBytes && storageBytes / quotaBytes >= 0.9 ? "urgent" : "routine",
       tab: "Usage & Storage",
@@ -803,20 +840,24 @@ export function HomeScreen({ projectId }) {
         value: served ? Math.round((hits / served) * 100) : 0,
         footnote: served
           ? `${compact.format(hits)} of ${compact.format(served)} requests`
-          : "No CDN requests in the last 30 days",
+          : pending
+            ? "0 of 0 requests"
+            : "No CDN requests in the last 30 days",
       },
       storage: {
         value: quotaBytes ? Math.round((storageBytes / quotaBytes) * 100) : 0,
-        footnote: quotaBytes
-          ? `${formatBytes(storageBytes)} of ${settings.storageQuotaGb} GB quota`
-          : `${formatBytes(storageBytes)} used · no quota set`,
+        footnote: pending
+          ? `${formatBytes(storageBytes)} used`
+          : quotaBytes
+            ? `${formatBytes(storageBytes)} of ${settings.storageQuotaGb} GB quota`
+            : `${formatBytes(storageBytes)} used · no quota set`,
       },
       topCollections: [...collections]
         .sort((a, b) => b.assetCount - a.assetCount)
         .slice(0, 5),
       attention,
     };
-  }, [assets, collections, daily, reviews, duplicates, links, licenses, settings, now]);
+  }, [rows, settings, pending, now]);
 
   return (
     <MainScreenWrapper>
@@ -838,80 +879,88 @@ export function HomeScreen({ projectId }) {
               Monitor library growth, asset quality, storage, and team workflows in one place.
             </p>
           </div>
-          {!loading && (
-            <div className="w-full md:w-auto">
-              <div className="flex w-full md:w-auto">
-                {dashboard.summary.map((stat, index) => (
-                  <div
-                    key={stat.label}
-                    className={cn(
-                      "flex flex-1 flex-col items-center md:flex-none",
-                      index === 0 && "md:pr-8",
-                      index > 0 && "border-l border-border",
-                      index === 1 && "md:px-8",
-                      index === 2 && "md:pl-8",
-                    )}
-                  >
-                    <span className="text-[11px] font-medium uppercase tracking-wider text-text-secondary">
-                      {stat.label}
-                    </span>
-                    <RollingNumber value={stat.value} className="mt-0.5 text-2xl font-bold leading-none text-foreground" />
-                  </div>
-                ))}
-              </div>
+          <div className="w-full md:w-auto">
+            <div className="flex w-full md:w-auto">
+              {dashboard.summary.map((stat, index) => (
+                <div
+                  key={stat.label}
+                  className={cn(
+                    "flex flex-1 flex-col items-center md:flex-none",
+                    index === 0 && "md:pr-8",
+                    index > 0 && "border-l border-border",
+                    index === 1 && "md:px-8",
+                    index === 2 && "md:pl-8",
+                  )}
+                >
+                  <span className="text-[11px] font-medium uppercase tracking-wider text-text-secondary">
+                    {stat.label}
+                  </span>
+                  <RollingNumber value={stat.value} className="mt-0.5 text-2xl font-bold leading-none text-foreground" />
+                </div>
+              ))}
             </div>
-          )}
+          </div>
         </div>
       </div>
 
-      {loading ? (
-        <LoadingArea size={80} className="min-h-[50vh]" />
-      ) : (
-        <>
-          <StatsBar stats={dashboard.stats} />
-
-          <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
-            <div className="h-[390px] lg:col-span-2">
-              <ActivityTrendWidget series={dashboard.activity} />
-            </div>
-            <div className="h-[390px]">
-              <FileMixWidget mix={dashboard.mix} />
-            </div>
-          </div>
-
-          <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
-            <div className="h-[310px]">
-              <TrafficWidget countries={dashboard.countries} />
-            </div>
-            <div className="h-[310px]">
-              <GaugeWidget
-                title="Edge CDN Hit Ratio"
-                subtitle="Requests served from edge cache, last 30 days."
-                value={dashboard.cdn.value}
-                caption="cache hits"
-                footnote={dashboard.cdn.footnote}
-                icon={Network}
-              />
-            </div>
-            <div className="h-[310px]">
-              <GaugeWidget
-                title="Storage Usage"
-                subtitle="Stored bytes against the project quota."
-                value={dashboard.storage.value}
-                caption="used"
-                footnote={dashboard.storage.footnote}
-                icon={HardDrive}
-              />
-            </div>
-          </div>
-
-          <TopCollectionsTable
-            collections={dashboard.topCollections}
-            onOpen={() => setTab("Collections")}
+      {failed ? (
+        <div role="alert" className="rounded-xl border border-border bg-surface-subtle">
+          <EmptyState
+            icon={CloudOff}
+            title="Couldn't load your figures"
+            description="Check your connection, then try again. Nothing has been deleted."
+            action={
+              <Button variant="outline" onClick={retry}>
+                Try again
+              </Button>
+            }
           />
-          <WorkflowAttention items={dashboard.attention} onOpen={setTab} />
-        </>
-      )}
+        </div>
+      ) : null}
+
+      <StatsBar stats={dashboard.stats} />
+
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
+        <div className="h-[390px] lg:col-span-2">
+          <ActivityTrendWidget pending={pending} series={dashboard.activity} />
+        </div>
+        <div className="h-[390px]">
+          <FileMixWidget pending={pending} mix={dashboard.mix} />
+        </div>
+      </div>
+
+      <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
+        <div className="h-[310px]">
+          <TrafficWidget pending={pending} countries={dashboard.countries} />
+        </div>
+        <div className="h-[310px]">
+          <GaugeWidget
+            title="Edge CDN Hit Ratio"
+            subtitle="Requests served from edge cache, last 30 days."
+            value={dashboard.cdn.value}
+            caption="cache hits"
+            footnote={dashboard.cdn.footnote}
+            icon={Network}
+          />
+        </div>
+        <div className="h-[310px]">
+          <GaugeWidget
+            title="Storage Usage"
+            subtitle="Stored bytes against the project quota."
+            value={dashboard.storage.value}
+            caption="used"
+            footnote={dashboard.storage.footnote}
+            icon={HardDrive}
+          />
+        </div>
+      </div>
+
+      <TopCollectionsTable
+        pending={pending}
+        collections={dashboard.topCollections}
+        onOpen={() => setTab("Collections")}
+      />
+      <WorkflowAttention pending={pending} items={dashboard.attention} onOpen={setTab} />
     </MainScreenWrapper>
   );
 }
